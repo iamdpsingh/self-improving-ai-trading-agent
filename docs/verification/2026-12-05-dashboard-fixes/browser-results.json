@@ -1,0 +1,136 @@
+[
+  {
+    "label": "desktop",
+    "role": "admin",
+    "violations": [],
+    "wrappers": [
+      {
+        "name": "Model registry",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Research hypotheses",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Candidate trials",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Paper orders",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Endpoint telemetry",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Console activity",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Walk-forward windows",
+        "tabIndex": 0,
+        "role": "region"
+      }
+    ],
+    "keyboardReachable": [
+      "Model registry",
+      "Research hypotheses",
+      "Candidate trials",
+      "Paper orders",
+      "Endpoint telemetry",
+      "Console activity",
+      "Walk-forward windows"
+    ],
+    "keyboardScroll": true,
+    "telemetryBefore": "2",
+    "clean": {
+      "token": null,
+      "password": "",
+      "model": false,
+      "form": "",
+      "dataset": "",
+      "reason": "operator_rollback",
+      "audit": "—",
+      "telemetry": "—",
+      "activity": "Console initialized."
+    },
+    "lateLeak": false,
+    "reconnected": true,
+    "errors": []
+  },
+  {
+    "label": "mobile",
+    "role": "viewer",
+    "violations": [],
+    "wrappers": [
+      {
+        "name": "Model registry",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Research hypotheses",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Candidate trials",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Paper orders",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Endpoint telemetry",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Console activity",
+        "tabIndex": 0,
+        "role": "region"
+      },
+      {
+        "name": "Walk-forward windows",
+        "tabIndex": 0,
+        "role": "region"
+      }
+    ],
+    "keyboardReachable": [
+      "Model registry",
+      "Research hypotheses",
+      "Candidate trials",
+      "Paper orders",
+      "Endpoint telemetry",
+      "Console activity",
+      "Walk-forward windows"
+    ],
+    "keyboardScroll": true,
+    "telemetryBefore": "23",
+    "clean": {
+      "token": null,
+      "password": "",
+      "model": false,
+      "form": "",
+      "dataset": "",
+      "reason": "operator_rollback",
+      "audit": "—",
+      "telemetry": "—",
+      "activity": "Console initialized."
+    },
+    "lateLeak": false,
+    "reconnected": true,
+    "errors": []
+  }
+]

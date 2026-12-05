@@ -4,7 +4,7 @@ Component/project **81** of the Global Financial Intelligence & Quantitative Tra
 
 > **Note:** All validations run strictly on synthetic/operator-supplied datasets in paper/simulation mode; live market-data feeds, external exchange/broker APIs, and live trading or production service deployments are intentionally skipped/disabled.
 
-> **Acceptance status (2026-12-05):** The seven backend defects from the [independent deep review](docs/verification/2026-12-05-deep-review/REPORT.md) are fixed and covered by [16 regression cases and the final verification matrix](docs/verification/2026-12-05-backend-fixes/REPORT.md). Broader full-project acceptance remains pending; this does not certify production readiness or close the separately reported dashboard accessibility/session-privacy issues.
+> **Acceptance status (2026-12-05):** The seven backend defects from the [independent deep review](docs/verification/2026-12-05-deep-review/REPORT.md) are fixed and covered by [16 regression cases and the final verification matrix](docs/verification/2026-12-05-backend-fixes/REPORT.md). The [dashboard contrast, keyboard access and disconnect-state findings are also fixed](docs/verification/2026-12-05-dashboard-fixes/REPORT.md). Broader full-project acceptance remains pending; these checks do not certify production readiness.
 
 ## Capabilities
 

@@ -1,0 +1,24 @@
+import json,math,os,socket,subprocess,tempfile,threading,time
+from pathlib import Path
+import uvicorn
+from self_improving_trading_agent.api import create_app
+from self_improving_trading_agent.security import AgentDatabase,AuthStore,canonical_json,sha256_hex,now_utc
+case=Path(__file__).resolve().parent
+(case/'browser-output').mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory(prefix='browser-state-',dir=case) as directory:
+ root=Path(directory)/'agent';db=AgentDatabase(root);tokens=AuthStore(root).initialize()
+ art={'schema':'trading-agent-predictor-v1','framework':'sklearn_ridge','model_id':'browser-fixed','version':1,'mean':[0.]*6,'scale':[1.]*6,'gain':1.,'weights':{'coef':[0.]*6,'intercept':math.atanh(.5)}}
+ body=canonical_json(art)
+ with db.transaction() as c:
+  c.execute('INSERT INTO models VALUES (?,?,?,?,?,?,?,?)',('browser-fixed',1,'sklearn_ridge',sha256_hex(body.encode()),'{}',body,'active',now_utc()))
+  c.execute('INSERT INTO deployments(model_id,version,reason,actor,activated_at) VALUES (?,?,?,?,?)',('browser-fixed',1,'<img src="audit-xss" onerror="window.__auditXSS=1">','admin',now_utc()))
+ sock=socket.socket();sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+ server=uvicorn.Server(uvicorn.Config(create_app(str(root)),log_level='error',access_log=False))
+ thread=threading.Thread(target=server.run,kwargs={'sockets':[sock]},daemon=True);thread.start()
+ for _ in range(100):
+  if server.started:break
+  time.sleep(.05)
+ assert server.started
+ info=Path(directory)/'browser-auth.json';info.write_text(json.dumps({'url':f'http://127.0.0.1:{port}','tokens':tokens,'out':str(case/'browser-output')}));info.chmod(0o600)
+ try:subprocess.run(['node',str(case/'browser_check.cjs'),str(info)],check=True,timeout=120,env={**os.environ,'PLAYWRIGHT_BROWSERS_PATH':str(case/'browsers')})
+ finally:server.should_exit=True;thread.join(timeout=10);sock.close()

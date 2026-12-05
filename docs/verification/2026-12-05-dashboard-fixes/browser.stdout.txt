@@ -1,0 +1,1 @@
+[{"view":"desktop","violations":0,"keyboardRegions":7,"lateLeak":false,"reconnected":true},{"view":"mobile","violations":0,"keyboardRegions":7,"lateLeak":false,"reconnected":true}]

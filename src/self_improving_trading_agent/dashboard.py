@@ -20,7 +20,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
       --border-strong: #2d405c;
       --text-primary: #e6edf7;
       --text-secondary: #94a3b8;
-      --text-muted: #64748b;
+      --text-muted: #94a3b8;
       --emerald: #10b981;
       --emerald-dim: rgba(16, 185, 129, 0.14);
       --amber: #f59e0b;
@@ -486,6 +486,11 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
       background: var(--bg-input);
     }
 
+    .table-wrap:focus-visible {
+      outline: 2px solid var(--sky);
+      outline-offset: 3px;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -728,7 +733,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           </div>
         </div>
 
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Model registry">
           <table>
             <thead>
               <tr>
@@ -879,7 +884,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
 
           <div class="card-box">
             <h3>Hypotheses Provenance Log</h3>
-            <div class="table-wrap" style="max-height: 240px; overflow-y: auto;">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Research hypotheses" style="max-height: 240px; overflow-y: auto;">
               <table>
                 <thead>
                   <tr>
@@ -898,7 +903,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           </div>
         </div>
 
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Candidate trials">
           <table>
             <thead>
               <tr>
@@ -1046,7 +1051,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           </div>
         </div>
 
-        <div class="table-wrap" style="max-height: 280px; overflow-y: auto;">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Paper orders" style="max-height: 280px; overflow-y: auto;">
           <table>
             <thead>
               <tr>
@@ -1111,7 +1116,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         <div class="grid-2">
           <div class="card-box">
             <h3>Endpoint Telemetry Breakdown</h3>
-            <div class="table-wrap" style="max-height: 220px; overflow-y: auto;">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Endpoint telemetry" style="max-height: 220px; overflow-y: auto;">
               <table>
                 <thead>
                   <tr>
@@ -1131,7 +1136,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
 
           <div class="card-box">
             <h3>Console Session Activity Log</h3>
-            <div class="table-wrap" style="max-height: 220px; overflow-y: auto;">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Console activity" style="max-height: 220px; overflow-y: auto;">
               <table>
                 <thead>
                   <tr>
@@ -1316,7 +1321,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           </div>
         </div>
 
-        <div class="table-wrap" style="max-height: 220px; overflow-y: auto;">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Walk-forward windows" style="max-height: 220px; overflow-y: auto;">
           <table>
             <thead>
               <tr>
@@ -1341,6 +1346,9 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
       const TOKEN_KEY = "sita_bearer_token";
       const SVG_NS = "http://www.w3.org/2000/svg";
 
+      let authEpoch = 0;
+      let authRequests = new AbortController();
+
       const state = {
         token: "",
         roleHint: "auto",
@@ -1361,6 +1369,40 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         walkForwardResult: null,
         activityLog: [],
       };
+
+      function clearPrivateState() {
+        authEpoch += 1;
+        authRequests.abort();
+        authRequests = new AbortController();
+        state.models = [];
+        state.activeDeployment = null;
+        state.experiments = [];
+        state.currentExperiment = null;
+        state.hypotheses = [];
+        state.paperSessions = [];
+        state.currentSession = null;
+        state.currentOrders = [];
+        state.audit = null;
+        state.telemetry = null;
+        state.portfolioResult = null;
+        state.cpcvResult = null;
+        state.walkForwardResult = null;
+        state.activityLog = [];
+        document.querySelectorAll("main form").forEach(function (form) { form.reset(); });
+        document.getElementById("paper-model").value = "";
+        document.getElementById("rollback-reason").value = document.getElementById("rollback-reason").defaultValue;
+        document.getElementById("custom-dataset-wrap").classList.add("hidden");
+        document.getElementById("step-custom-wrap").classList.add("hidden");
+        renderModels();
+        renderExperiment();
+        renderHypotheses();
+        renderPaperSession();
+        renderAudit();
+        renderTelemetry();
+        renderPortfolioAndCv();
+        renderActivityLog();
+        populateSelectors();
+      }
 
       function escapeHtml(value) {
         return String(value ?? "")
@@ -1511,7 +1553,9 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
       }
 
       async function apiFetch(path, options) {
+        const epoch = authEpoch;
         const opts = Object.assign({}, options || {});
+        if (path !== "/health") opts.signal = authRequests.signal;
         const headers = Object.assign({}, opts.headers || {});
         if (state.token && path !== "/health") {
           headers["Authorization"] = "Bearer " + state.token;
@@ -1529,6 +1573,8 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         } else {
           payload = await resp.text();
         }
+
+        if (epoch !== authEpoch) throw new DOMException("Session changed", "AbortError");
 
         if (resp.status === 401) {
           state.detectedRole = "unauthenticated";
@@ -1650,6 +1696,11 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         if (!state.audit) {
           pill.className = "pill";
           pill.textContent = "Audit HMAC: unverified";
+          countEl.textContent = "—";
+          statusEl.textContent = "Connect to verify audit history";
+          statusEl.className = "kpi-sub";
+          hmacEl.textContent = "—";
+          hmacEl.removeAttribute("title");
           return;
         }
         const valid = Boolean(state.audit.valid);
@@ -1766,7 +1817,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           const v = minV + ((maxV - minV) * g) / 4;
           const y = yOf(v);
           svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#1e2c40", "stroke-width": 1 }));
-          const lbl = svgEl("text", { x: padL - 6, y: y + 3, fill: "#64748b", "font-size": 10, "text-anchor": "end", "font-family": "monospace" });
+          const lbl = svgEl("text", { x: padL - 6, y: y + 3, fill: "#94a3b8", "font-size": 10, "text-anchor": "end", "font-family": "monospace" });
           lbl.textContent = v.toFixed(2);
           svg.appendChild(lbl);
         }
@@ -1909,7 +1960,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         const valText = svgEl("text", { x: 80, y: 70, fill: "#e6edf7", "font-size": 16, "font-weight": "700", "text-anchor": "middle", "font-family": "monospace" });
         valText.textContent = (pct * 100).toFixed(2) + "%";
         svg.appendChild(valText);
-        const subText = svgEl("text", { x: 80, y: 86, fill: "#64748b", "font-size": 9.5, "text-anchor": "middle", "font-family": "monospace" });
+        const subText = svgEl("text", { x: 80, y: 86, fill: "#94a3b8", "font-size": 9.5, "text-anchor": "middle", "font-family": "monospace" });
         subText.textContent = "Limit " + (limit * 100).toFixed(1) + "%";
         svg.appendChild(subText);
         container.appendChild(svg);
@@ -1954,7 +2005,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           const v = minV + ((maxV - minV) * g) / 3;
           const y = yOf(v);
           svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#1e2c40", "stroke-width": 1 }));
-          const lbl = svgEl("text", { x: padL - 6, y: y + 3, fill: "#64748b", "font-size": 9.5, "text-anchor": "end", "font-family": "monospace" });
+          const lbl = svgEl("text", { x: padL - 6, y: y + 3, fill: "#94a3b8", "font-size": 9.5, "text-anchor": "end", "font-family": "monospace" });
           lbl.textContent = opts.format ? opts.format(v) : v.toFixed(2);
           svg.appendChild(lbl);
         }
@@ -2051,6 +2102,9 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         const tbody = document.getElementById("telemetry-endpoints-tbody");
         clearNode(tbody);
         if (!t) {
+          ["tel-requests", "tel-p50", "tel-p95"].forEach(function (id) {
+            document.getElementById(id).textContent = "—";
+          });
           tbody.appendChild(el("tr", null, el("td", { colspan: 5, class: "empty-row", text: "No endpoint telemetry recorded yet." })));
           return;
         }
@@ -2140,7 +2194,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         [-maxAbs, 0, maxAbs].forEach(function (v) {
           const y = yOf(v);
           svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: v === 0 ? "#3f587d" : "#1e2c40", "stroke-width": v === 0 ? 1.2 : 1 }));
-          const lbl = svgEl("text", { x: padL - 6, y: y + 3, fill: "#64748b", "font-size": 9.5, "text-anchor": "end", "font-family": "monospace" });
+          const lbl = svgEl("text", { x: padL - 6, y: y + 3, fill: "#94a3b8", "font-size": 9.5, "text-anchor": "end", "font-family": "monospace" });
           lbl.textContent = (v * 100).toFixed(0) + "%";
           svg.appendChild(lbl);
         });
@@ -2283,6 +2337,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           renderPortfolioAndCv();
           showBanner("Portfolio optimization completed (" + names.length + " assets, Sharpe " + fmtNum(state.portfolioResult.sharpe, 3) + ").", "success");
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("Portfolio evaluation failed: " + err.message, "error");
         } finally {
           btn.disabled = false;
@@ -2331,6 +2386,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           renderPortfolioAndCv();
           showBanner("CPCV & Walk-Forward check complete (PBO " + fmtPct(state.cpcvResult.pbo, 1) + ", Stitched WF Sharpe " + fmtNum(state.walkForwardResult.stitched_sharpe, 3) + ").", "success");
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("CPCV / Walk-Forward failed: " + err.message, "error");
         } finally {
           btn.disabled = false;
@@ -2377,6 +2433,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
 
       async function refreshAuthenticatedData() {
         if (!state.token) return;
+        const epoch = authEpoch;
         const tasks = [
           apiFetch("/v1/models").then(function (d) {
             state.models = d.models || [];
@@ -2387,18 +2444,19 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           }),
           apiFetch("/v1/experiments").then(function (d) {
             state.experiments = Array.isArray(d) ? d : (d.experiments || []);
-          }).catch(function () { state.experiments = []; }),
+          }).catch(function () { if (epoch === authEpoch) state.experiments = []; }),
           apiFetch("/v1/hypotheses").then(function (d) {
             state.hypotheses = Array.isArray(d) ? d : (d.hypotheses || []);
-          }).catch(function () { state.hypotheses = []; }),
+          }).catch(function () { if (epoch === authEpoch) state.hypotheses = []; }),
           apiFetch("/v1/paper/sessions").then(function (d) {
             state.paperSessions = Array.isArray(d) ? d : (d.sessions || []);
-          }).catch(function () { state.paperSessions = []; }),
+          }).catch(function () { if (epoch === authEpoch) state.paperSessions = []; }),
           apiFetch("/v1/telemetry").then(function (d) {
             state.telemetry = d;
-          }).catch(function () { state.telemetry = null; }),
+          }).catch(function () { if (epoch === authEpoch) state.telemetry = null; }),
         ];
         const results = await Promise.allSettled(tasks);
+        if (epoch !== authEpoch) return;
         const rejected = results.find(function (r) { return r.status === "rejected"; });
         if (rejected && !state.models.length) {
           showBanner(rejected.reason.message || "Authentication or fetch error", "error");
@@ -2419,6 +2477,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           showBanner("Promoted " + modelId + " v" + version + " to active deployment.", "success");
           await refreshAuthenticatedData();
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("Promote failed: " + err.message, "error");
         }
       }
@@ -2433,6 +2492,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           showBanner("Rolled back to " + res.active_model + " v" + res.active_version + ".", "warn");
           await refreshAuthenticatedData();
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("Rollback failed: " + err.message, "error");
         }
       }
@@ -2448,6 +2508,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           }
           renderExperiment();
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("Failed to load experiment: " + err.message, "error");
         }
       }
@@ -2470,6 +2531,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
             };
           }
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("Invalid dataset JSON: " + err.message, "error");
           return;
         }
@@ -2502,6 +2564,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
             res.promoted ? "success" : "warn"
           );
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("Improvement loop failed: " + err.message, "error");
         } finally {
           btn.disabled = false;
@@ -2518,6 +2581,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           state.currentOrders = res.orders || state.currentSession.orders || [];
           renderPaperSession();
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("Failed to load paper session: " + err.message, "error");
         }
       }
@@ -2546,6 +2610,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           document.getElementById("paper-session-select").value = body.session_id;
           showBanner("Started paper session " + body.session_id + ".", "success");
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("Failed to create paper session: " + err.message, "error");
         }
       }
@@ -2580,6 +2645,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           await refreshAuthenticatedData();
           showBanner("Stepped paper session " + sid + " (" + (res.processed_count ?? bars.length) + " bar(s)).", "success");
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("Paper step failed: " + err.message, "error");
         }
       }
@@ -2592,6 +2658,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           showBanner("Enter a Bearer token first.", "warn");
           return;
         }
+        clearPrivateState();
         state.token = tok;
         try {
           window.sessionStorage.setItem(TOKEN_KEY, tok);
@@ -2614,6 +2681,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         state.token = "";
         state.detectedRole = "unauthenticated";
         document.getElementById("token-input").value = "";
+        clearPrivateState();
         try {
           window.sessionStorage.removeItem(TOKEN_KEY);
         } catch (_e) {
@@ -2648,6 +2716,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           renderAudit();
           showBanner(state.audit.valid ? "HMAC audit chain verified." : "HMAC audit chain integrity failure!", state.audit.valid ? "success" : "error");
         } catch (err) {
+          if (err.name === "AbortError") return;
           showBanner("Audit verification error: " + err.message, "error");
         }
       });
