@@ -4,10 +4,11 @@ import json
 
 import numpy as np
 import torch
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.linear_model import Ridge
 
+from .artifacts import SCHEMA, predict_artifact
 from .data import CausalMarketDataset
 from .security import AgentDatabase, AgentError, canonical_json, now_utc, sha256_hex
 from .simulator import RiskLimits, evaluate_strategy
@@ -52,6 +53,9 @@ def _train_and_predict(
             "val_signals": np.tanh(model.predict(x_va_s) * gain),
             "holdout_signals": np.tanh(model.predict(x_ho_s) * gain),
             "weights": {"coef": model.coef_.tolist(), "intercept": float(model.intercept_)},
+            "mean": mean.tolist(),
+            "scale": scale.tolist(),
+            "gain": gain,
         }
     if kind == "hist_gbm":
         model = HistGradientBoostingRegressor(max_iter=40, max_depth=3, random_state=seed)
@@ -61,7 +65,26 @@ def _train_and_predict(
             "framework": "sklearn_hist_gbm",
             "val_signals": np.tanh(model.predict(x_va_s) * gain),
             "holdout_signals": np.tanh(model.predict(x_ho_s) * gain),
-            "weights": {"n_trees": 40, "max_depth": 3, "seed": seed},
+            "weights": {
+                "baseline": float(model._baseline_prediction[0, 0]),
+                "trees": [
+                    [
+                        {
+                            "leaf": bool(n["is_leaf"]),
+                            "value": float(n["value"]),
+                            "feature": int(n["feature_idx"]),
+                            "threshold": float(n["num_threshold"]),
+                            "left": int(n["left"]),
+                            "right": int(n["right"]),
+                        }
+                        for n in predictors[0].nodes
+                    ]
+                    for predictors in model._predictors
+                ],
+            },
+            "mean": mean.tolist(),
+            "scale": scale.tolist(),
+            "gain": gain,
         }
     if kind == "pytorch_mlp":
         torch.manual_seed(seed)
@@ -88,9 +111,17 @@ def _train_and_predict(
             "val_signals": np.tanh(va_p * gain),
             "holdout_signals": np.tanh(ho_p * gain),
             "weights": {
-                "l1": net[0].weight.detach().tolist(),
-                "l2": net[2].weight.detach().tolist(),
+                "layers": [
+                    {
+                        "weight": net[i].weight.detach().tolist(),
+                        "bias": net[i].bias.detach().tolist(),
+                    }
+                    for i in (0, 2)
+                ],
             },
+            "mean": mean.tolist(),
+            "scale": scale.tolist(),
+            "gain": gain,
         }
     raise AgentError(f"Unknown candidate type '{kind}'")
 
@@ -101,9 +132,14 @@ class TradingAgentEngine:
     def __init__(self, db: AgentDatabase):
         self.db = db
 
-    def run_improvement_loop(self, dataset_data: dict, config_data: dict) -> dict:
-        dataset = CausalMarketDataset.model_validate(dataset_data)
-        cfg = LoopConfig.model_validate(config_data)
+    def run_improvement_loop(
+        self, dataset_data: dict, config_data: dict, *, allow_promotion: bool = True
+    ) -> dict:
+        try:
+            dataset = CausalMarketDataset.model_validate(dataset_data)
+            cfg = LoopConfig.model_validate(config_data)
+        except ValidationError as exc:
+            raise AgentError("Invalid dataset or loop configuration") from exc
         splits = dataset.build_features_and_splits()
         holdout_sha = splits["holdout_sha256"]
 
@@ -205,6 +241,8 @@ class TradingAgentEngine:
             else:
                 rejection_reason = "failed_untouched_holdout_gate"
 
+        acceptance_passed = promoted
+        promoted = acceptance_passed and allow_promotion
         with self.db.transaction() as db:
             db.execute(
                 "INSERT INTO claimed_holdouts VALUES (?,?,?)",
@@ -220,8 +258,16 @@ class TradingAgentEngine:
                     "model_id": best["model_id"],
                     "version": selected_ver,
                     "framework": best["framework"],
-                    "weights": best["cand_obj"]["weights"],
+                    "schema": SCHEMA,
+                    **{key: best["cand_obj"][key] for key in ("weights", "mean", "scale", "gain")},
                 }
+                # Activation uses the same durable predictor a fresh process reloads.
+                for partition in ("val", "holdout"):
+                    restored = predict_artifact(artifact, splits[f"x_{partition}"])
+                    if not np.allclose(
+                        restored, best["cand_obj"][f"{partition}_signals"], atol=1e-5, rtol=1e-5
+                    ):
+                        raise AgentError("Persisted predictor differs from evaluated model")
                 art_str = canonical_json(artifact)
                 art_sha = sha256_hex(art_str.encode())
                 metrics_str = canonical_json(
@@ -231,7 +277,9 @@ class TradingAgentEngine:
                         "holdout": holdout_eval,
                     }
                 )
-                status = "active" if promoted else "rejected"
+                status = (
+                    "active" if promoted else ("validated" if acceptance_passed else "rejected")
+                )
                 db.execute(
                     "INSERT INTO models VALUES (?,?,?,?,?,?,?,?)",
                     (
@@ -257,6 +305,7 @@ class TradingAgentEngine:
                 "trials": trials,
                 "holdout_eval": holdout_eval,
                 "promoted": promoted,
+                "acceptance_passed": acceptance_passed,
                 "rejection_reason": rejection_reason,
                 "selected_model": selected_id,
                 "selected_version": selected_ver,
@@ -310,12 +359,13 @@ class TradingAgentEngine:
     ) -> dict:
         with self.db.transaction() as db:
             row = db.execute(
-                "SELECT status FROM models WHERE model_id=? AND version=?", (model_id, version)
+                "SELECT * FROM models WHERE model_id=? AND version=?", (model_id, version)
             ).fetchone()
             if not row:
                 raise AgentError("Model version not found")
             if row["status"] == "rejected":
                 raise AgentError("Cannot promote a candidate that failed acceptance gates")
+            self._checked_artifact(row)
             db.execute(
                 "UPDATE models SET status='active' WHERE model_id=? AND version=?",
                 (model_id, version),
@@ -337,6 +387,11 @@ class TradingAgentEngine:
             if len(deploys) < 2:
                 raise AgentError("No previous deployment available for rollback")
             prev = deploys[1]
+            row = db.execute(
+                "SELECT * FROM models WHERE model_id=? AND version=?",
+                (prev["model_id"], prev["version"]),
+            ).fetchone()
+            self._checked_artifact(row)
             db.execute(
                 "INSERT INTO deployments(model_id, version, reason, actor, activated_at) VALUES (?,?,?,?,?)",
                 (prev["model_id"], prev["version"], reason, actor, now_utc()),
@@ -352,6 +407,23 @@ class TradingAgentEngine:
             "active_model": prev["model_id"],
             "active_version": prev["version"],
         }
+
+    @staticmethod
+    def _checked_artifact(row) -> dict:
+        if row is None or sha256_hex(row["artifact_json"].encode()) != row["artifact_sha256"]:
+            raise AgentError("Model artifact integrity failure")
+        artifact = json.loads(row["artifact_json"])
+        predict_artifact(artifact, np.zeros((1, 6)))
+        return artifact
+
+    def predict(self, model_id: str, version: int, rows) -> list[float]:
+        """Reload checksum-verified model state and infer without retraining."""
+        with self.db.transaction() as db:
+            row = db.execute(
+                "SELECT * FROM models WHERE model_id=? AND version=?", (model_id, version)
+            ).fetchone()
+            artifact = self._checked_artifact(row)
+        return predict_artifact(artifact, rows).tolist()
 
     def get_experiment(self, experiment_id: str) -> dict:
         with self.db.transaction() as db:

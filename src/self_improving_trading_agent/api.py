@@ -61,7 +61,13 @@ def create_app(root: str = ".local/trading_agent") -> FastAPI:
         body = await request.json()
         cfg = dict(body.get("config", {}))
         cfg["actor"] = actor
-        return engine.run_improvement_loop(body["dataset"], cfg)
+        # The server, not request config/actor text, controls activation authority.
+        try:
+            auth.authenticate(request.headers.get("authorization", ""), "promote")
+            allow_promotion = True
+        except PermissionError:
+            allow_promotion = False
+        return engine.run_improvement_loop(body["dataset"], cfg, allow_promotion=allow_promotion)
 
     @app.post("/v1/promote")
     def promote(body: PromoteRequest, request: Request):

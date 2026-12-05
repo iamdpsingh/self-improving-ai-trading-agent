@@ -94,7 +94,9 @@ def test_rbac_api_backup_restore_and_risk_kill_switch(tmp_path):
     run_resp = client.post("/v1/loop/run", headers=res_hdr, json=body)
     assert run_resp.status_code == 200
     sel = run_resp.json()
-    assert sel["promoted"] is True
+    assert sel["promoted"] is False
+    assert sel["acceptance_passed"] is True
+    assert client.get("/v1/models", headers=viewer_hdr).json()["active_deployment"] is None
 
     assert (
         client.post(

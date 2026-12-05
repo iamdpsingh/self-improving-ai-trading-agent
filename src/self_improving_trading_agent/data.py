@@ -1,7 +1,9 @@
 """Causal point-in-time market bar ingestion, feature engineering, and chronological splitting."""
 
+from datetime import UTC, datetime, timedelta
+
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .security import AgentError, sha256_hex
 
@@ -17,6 +19,14 @@ class MarketBar(BaseModel):
     low: float = Field(gt=0.0)
     close: float = Field(gt=0.0)
     volume: float = Field(ge=0.0)
+
+    @field_validator("timestamp", "available_at")
+    @classmethod
+    def validate_instant(cls, value: str) -> str:
+        instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if instant.tzinfo is None or instant.utcoffset() is None:
+            raise ValueError("Timezone-aware timestamp required")
+        return instant.astimezone(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
     @model_validator(mode="after")
     def validate_bar(self):
@@ -43,6 +53,10 @@ class CausalMarketDataset(BaseModel):
         ts = [b.timestamp for b in self.bars]
         if ts != sorted(set(ts)):
             raise AgentError("Strictly increasing unique bar timestamps required")
+        # Decisions occur at each bar's close timestamp. Late publications must
+        # be aligned by an upstream PIT adapter, never silently used at that close.
+        if any(b.available_at > b.timestamp for b in self.bars):
+            raise AgentError("Bar unavailable at close decision time")
         return self
 
     def build_features_and_splits(self) -> dict:
@@ -125,12 +139,11 @@ def generate_regime_bars(
         close_p = max(1.0, open_p * (1.0 + ret))
         high_p = max(open_p, close_p) * (1.0 + abs(float(rng.normal(0.0, 0.002))))
         low_p = min(open_p, close_p) * (1.0 - abs(float(rng.normal(0.0, 0.002))))
-        day_num = i + 1
-        year = 2025 + (day_num - 1) // 360
-        rem = (day_num - 1) % 360
-        month = rem // 30 + 1
-        day = rem % 30 + 1
-        ts = f"{year:04d}-{month:02d}-{day:02d}T16:00:00Z"
+        ts = (
+            (datetime(2025, 1, 1, 16, tzinfo=UTC) + timedelta(days=i))
+            .isoformat()
+            .replace("+00:00", "Z")
+        )
         bars.append(
             {
                 "timestamp": ts,
