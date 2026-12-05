@@ -180,7 +180,7 @@ def main() -> None:
             "halt_reason": outage["halt_reason"],
         }
 
-        # 7. Auto-rollback on live paper drawdown breach
+        # 7. Session-scoped drawdown halt preserves deployment authority
         mgr_restarted.create_session(
             "drill-auto-rb",
             mr_res["selected_model"],
@@ -202,13 +202,16 @@ def main() -> None:
                 rb_res = mgr_restarted.step_session("drill-auto-rb", [shock])
                 break
         assert rb_res is not None
-        assert rb_res["rollback_triggered"] is True
-        assert rb_res["rollback_result"]["rolled_back"] is True
-        assert rb_res["rollback_result"]["active_model"] == multi_res["selected_model"]
-        report["drills"]["auto_rollback_drawdown"] = {
+        assert rb_res["rollback_triggered"] is False
+        assert rb_res["halted"] is True
+        assert rb_res["rollback_result"] is None
+        active = eng.list_models()["active_deployment"]
+        assert active["model_id"] == mr_res["selected_model"]
+        assert active["version"] == mr_res["selected_version"]
+        report["drills"]["session_drawdown_halt"] = {
             "passed": True,
-            "restored_model": rb_res["rollback_result"]["active_model"],
-            "restored_version": rb_res["rollback_result"]["active_version"],
+            "unchanged_active_model": active["model_id"],
+            "unchanged_active_version": active["version"],
         }
 
         # 8. Backup & restore drill

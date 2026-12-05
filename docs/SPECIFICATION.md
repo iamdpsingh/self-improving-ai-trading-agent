@@ -13,7 +13,7 @@ Local Read-Only PIT Adapters (CSV / JSON / SQLite) + Synthetic/Operator Bars
   -> Multi-Asset Cross-Sectional Portfolio Optimizer (shrinkage cov, dollar/factor neutralization, turnover penalty)
   -> Untouched Holdout Gate (single-use SHA-256 lock)
   -> Immutable Versioned Registry (SQLite v2 WAL, StorageBackend protocol, Promote / Reject / Atomic Rollback)
-  -> Stateful PaperTradingManager (idempotent replay, outage halt, auto-rollback)
+  -> Stateful PaperTradingManager (idempotent replay, outage marking, session-scoped drawdown halt)
   -> FastAPI Service + Zero-CDN Web Console (GET /) + CLI + Python SDK + HMAC Audit Chain
 ```
 
@@ -22,7 +22,7 @@ Local Read-Only PIT Adapters (CSV / JSON / SQLite) + Synthetic/Operator Bars
 1. **Causal & Split Integrity:** Strict `available_at <= decision_time`, chronological `train / validation / untouched_holdout` boundaries, `align_pit_series` late-data alignment, SHA-256 holdout digest pinning, automatic rejection of holdout reuse, and shared `compute_feature_matrix` preventing train-serve skew.
 2. **Independent Risk & Portfolio Controls:** Position, notional, turnover, volume-participation, concentration (`max_asset_weight`), neutrality (`market_neutral` + factor projection), and max-drawdown kill switches execute outside the learned/adaptive policy.
 3. **Promotion Gate:** Candidate must outperform reference baseline on validation net Sharpe, pass cumulative-trial Deflated Sharpe Ratio, satisfy Purged CV / optional CPCV `pbo <= max_pbo` and 4-scenario stress limits, and pass the single-use untouched holdout gate before promotion.
-4. **Security, Persistence & Recovery:** RBAC Bearer authentication (`admin`, `researcher`, `viewer`), identifier/text prompt-injection sanitization, path-safe read-only adapter resolution (`safe_resolve_data_path`), HMAC-SHA256 audit log verification, SQLite WAL + `v1 -> v2` schema migration, atomic SQLite backup/restore, and instant/auto rollback.
+4. **Security, Persistence & Recovery:** RBAC Bearer authentication (`admin`, `researcher`, `viewer`), identifier/text prompt-injection sanitization, path-safe read-only adapter resolution (`safe_resolve_data_path`), HMAC-SHA256 audit log verification, SQLite WAL + `v1 -> v2` schema migration, atomic SQLite backup/restore, and administrator-controlled deployment rollback. Paper sessions cannot roll back global deployments.
 5. **Software & Operational Gates:** `>=90%` test coverage, `ruff check` + `ruff format --check`, `pip-audit`, `uv build`, frozen benchmark evaluation, and 10-drill operational/failure-recovery verification (`scripts/acceptance_drills.py`).
 
 ## Limitations & Non-Claims

@@ -4,14 +4,14 @@ Component/project **81** of the Global Financial Intelligence & Quantitative Tra
 
 > **Note:** All validations run strictly on synthetic/operator-supplied datasets in paper/simulation mode; live market-data feeds, external exchange/broker APIs, and live trading or production service deployments are intentionally skipped/disabled.
 
-> **Acceptance status (2026-12-05):** Full-project acceptance is blocked by seven independently reproduced backend defects, including promotion-gate bypasses, paper-trading accounting and authorization issues, future-volume dependence, ignored L2 partial fills, and understated portfolio turnover. Existing tests pass (54 tests on each of Python 3.12/3.13; 90.89% coverage), but these defects remain unresolved. See the [deep-review report and reproducible evidence](docs/verification/2026-12-05-deep-review/REPORT.md).
+> **Acceptance status (2026-12-05):** The seven backend defects from the [independent deep review](docs/verification/2026-12-05-deep-review/REPORT.md) are fixed and covered by [16 regression cases and the final verification matrix](docs/verification/2026-12-05-backend-fixes/REPORT.md). Broader full-project acceptance remains pending; this does not certify production readiness or close the separately reported dashboard accessibility/session-privacy issues.
 
 ## Capabilities
 
 - **Iterative Closed Self-Improvement Loop:** Discovers, evaluates, and refines candidate policies (`Ridge`, `ElasticNet`, `HistGradientBoostingRegressor`, `PyTorch MLP`, `PyTorch Temporal Attention`, and `WeightedEnsemble`) across multi-round hypothesis generation (`max_rounds=1..5`) strictly on causal trailing `v1` (6-feature) or `v2` (14-feature) point-in-time inputs and chronological `train / validation / untouched_holdout` splits.
 - **Anti-Overfitting, CPCV & Walk-Forward:** Enforces single-use SHA-256 untouched holdout locks, Purged & Embargoed K-Fold CV (`cv.py`), **Combinatorial Purged Cross-Validation (CPCV) & Probability of Backtest Overfitting (PBO)**, expanding/rolling **walk-forward retraining**, block-bootstrap Sharpe confidence intervals, cumulative-trial Bailey & López de Prado Deflated Sharpe Ratio (DSR), 4-scenario stress battery, and deterministic `RiskLimits` kill switches.
 - **Multi-Asset Cross-Sectional Portfolio Layer (`portfolio.py`):** Universe timestamp alignment, diagonal-shrinkage covariance (`shrunk_covariance`), dollar & beta/factor neutralization (`neutralize_weights`), turnover-penalized projected-gradient mean-variance optimization (`optimize_portfolio_weights`), and walk-forward portfolio backtesting (`evaluate_portfolio`).
-- **Local Read-Only Historical PIT Adapters (`adapters.py`) & Simulated Microstructure:** Pluggable `CSVBarAdapter`, `JSONBarAdapter` (JSON/JSONL), and `SQLiteBarAdapter` (`?mode=ro`) with symlink/path-traversal protection and PIT alignment (no live/external API feeds required), plus synthetic bar-derived L2 order-book depth slippage modeling (`simulator.py`) and stateful idempotent `PaperTradingManager` (`paper.py`) with outage halts and auto-rollback.
+- **Local Read-Only Historical PIT Adapters (`adapters.py`) & Simulated Microstructure:** Pluggable `CSVBarAdapter`, `JSONBarAdapter` (JSON/JSONL), and `SQLiteBarAdapter` (`?mode=ro`) with symlink/path-traversal protection and PIT alignment (no live/external API feeds required), plus synthetic bar-derived L2 order-book depth slippage modeling (`simulator.py`) and stateful idempotent `PaperTradingManager` (`paper.py`) with outage valuation and session-scoped drawdown halts.
 - **Security, WAL Persistence & Zero-CDN Web Console:** SQLite WAL mode with `StorageBackend` protocol & automatic `v1 -> v2` schema migration, RBAC Bearer authentication (`admin`, `researcher`, `viewer`), prompt-injection/XSS sanitization, HMAC-SHA256 audit chain, atomic backup/restore, FastAPI HTTP server + self-contained Web Console (`GET /`), CLI (`trading-agent`), and Python SDK.
 
 [Technical Specification](docs/SPECIFICATION.md) · [Evaluation](docs/EVALUATION.md) · [Runbook](docs/RUNBOOK.md) · [Requirements](docs/REQUIREMENTS.md)
@@ -67,7 +67,7 @@ uv run trading-agent experiments
 uv run trading-agent models
 ```
 
-- Candidates are evaluated against configured gates; the linked deep-review report records unresolved cases where required stress or ensemble CV gates are bypassed.
+- Candidates must pass all four stress scenarios and configured CV/CPCV gates; ensembles refit their constituent models within each required fold.
 - Holdout splits are SHA-256 pinned in `claimed_holdouts`; re-running against the same holdout partition is automatically blocked.
 
 ### 2. Run CPCV/PBO, Walk-Forward & Multi-Asset Portfolio Evaluation

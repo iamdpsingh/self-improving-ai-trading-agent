@@ -732,7 +732,7 @@ def test_paper_trading_replay_outage_v2_and_auto_rollback(tmp_path):
     assert after_halt["halted"] is True
     assert after_halt["processed_count"] == 0
 
-    # Session 3: Live drawdown breach triggering auto_rollback_drawdown + engine.rollback()
+    # Session 3: Drawdown halts this session without changing the global deployment
     mgr_restarted.create_session(
         "sess-rollback",
         res_b["selected_model"],
@@ -757,12 +757,13 @@ def test_paper_trading_replay_outage_v2_and_auto_rollback(tmp_path):
             shock_bar["high"] = max(prev_c, shock_c)
             shock_bar["low"] = min(prev_c, shock_c)
             rb_res = mgr_restarted.step_session("sess-rollback", [shock_bar])
-            assert rb_res["rollback_triggered"] is True
-            assert rb_res["status"] == "rolled_back"
+            assert rb_res["rollback_triggered"] is False
+            assert rb_res["status"] == "halted"
             assert rb_res["halt_reason"] == "auto_rollback_drawdown_breached"
-            assert rb_res["rollback_result"]["rolled_back"] is True
-            assert rb_res["rollback_result"]["active_model"] == res_a["selected_model"]
-            assert rb_res["rollback_result"]["active_version"] == res_a["selected_version"]
+            assert rb_res["rollback_result"] is None
+            active = eng.list_models()["active_deployment"]
+            assert active["model_id"] == res_b["selected_model"]
+            assert active["version"] == res_b["selected_version"]
             break
     else:  # pragma: no cover
         pytest.fail("Model never took a non-zero position during warm-up")

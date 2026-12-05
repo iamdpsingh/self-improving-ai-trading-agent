@@ -1,0 +1,7 @@
+{
+  "removed_after_capture": [
+    "source"
+  ],
+  "environments_and_caches_already_removed_by_matrix": true,
+  "working_development_environment_preserved": true
+}

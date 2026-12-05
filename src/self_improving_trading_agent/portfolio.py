@@ -429,7 +429,9 @@ def evaluate_portfolio(
         gross_leverages.append(float(np.sum(np.abs(target_w))))
         net_exposures.append(float(np.sum(target_w)))
         equity_curve.append(float(equity))
-        prev_w = target_w
+        # Target dollar holdings change with asset prices; fees reduce portfolio NAV.
+        # The next rebalance must trade from these actual, drifted weights.
+        prev_w = target_w * (1.0 + returns[t]) / max(1e-6, 1.0 + step_net)
 
     arr = np.asarray(net_rets, dtype=float)
     steps = len(arr)

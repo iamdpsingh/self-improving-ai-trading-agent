@@ -232,8 +232,6 @@ def evaluate_strategy(
         vol_arr = np.asarray(volumes, dtype=float)
         if len(vol_arr) != len(sig):
             raise ValueError("Aligned volume vector required")
-        pos_vols = vol_arr[vol_arr > 0]
-        med_vol = float(np.median(pos_vols)) if len(pos_vols) > 0 else 1.0
 
     lag = limits.latency_bars if latency_override is None else max(0, int(latency_override))
     if lag > 0:
@@ -256,6 +254,11 @@ def evaluate_strategy(
     l2_slippages_bps: list[float] = []
 
     for idx, (s_val, r_val) in enumerate(zip(eff_sig, ret, strict=True)):
+        # Only already observed bars, including this decision bar, calibrate liquidity.
+        if vol_arr is not None:
+            history = vol_arr[max(0, idx - 63) : idx + 1]
+            positive = history[history > 0]
+            med_vol = float(np.median(positive)) if len(positive) else 1.0
         desired_delta = 0.0
         if killed:
             target = 0.0
@@ -288,25 +291,26 @@ def evaluate_strategy(
             else:
                 target = desired
 
+        l2_slippage_cost = 0.0
+        if limits.use_l2_microstructure and abs(target - prev_pos) > 1e-12:
+            bar_vol = float(vol_arr[idx]) if vol_arr is not None else 10_000.0
+            book_spread = (limits.spread_bps if limits.spread_bps > 0.0 else 2.0) * stress_cost_mult
+            book = build_synthetic_l2_book(100.0, max(0.0, bar_vol), spread_bps=book_spread)
+            exec_res = simulate_l2_execution(target - prev_pos, book, reference_notional=100_000.0)
+            target = prev_pos + (target - prev_pos) * exec_res["filled_fraction"]
+            l2_slip_bps = exec_res["slippage_bps"] * stress_impact_mult
+            l2_slippage_cost = abs(target - prev_pos) * (l2_slip_bps * 1e-4)
+            l2_slippages_bps.append(float(l2_slip_bps))
+
         turnover = abs(target - prev_pos)
         if not killed and abs(desired_delta) > 1e-12:
             fill_ratios.append(min(1.0, turnover / abs(desired_delta)))
-
         tx_cost = turnover * ((limits.cost_bps * stress_cost_mult) * 1e-4)
         impact_cost = (turnover**1.5) * (
             (limits.impact_bps * stress_cost_mult * stress_impact_mult) * 1e-4
         )
         spread_cost = turnover * ((0.5 * limits.spread_bps * stress_cost_mult) * 1e-4)
         borrow_cost = abs(min(0.0, target)) * ((limits.borrow_bps_annual / 252.0) * 1e-4)
-        l2_slippage_cost = 0.0
-        if limits.use_l2_microstructure and turnover > 1e-12:
-            bar_vol = float(vol_arr[idx]) if vol_arr is not None else 10_000.0
-            book_spread = (limits.spread_bps if limits.spread_bps > 0.0 else 2.0) * stress_cost_mult
-            book = build_synthetic_l2_book(100.0, max(0.0, bar_vol), spread_bps=book_spread)
-            exec_res = simulate_l2_execution(target - prev_pos, book, reference_notional=100_000.0)
-            l2_slip_bps = exec_res["slippage_bps"] * stress_impact_mult
-            l2_slippage_cost = turnover * (l2_slip_bps * 1e-4)
-            l2_slippages_bps.append(float(l2_slip_bps))
         tx = tx_cost + impact_cost + spread_cost + borrow_cost + l2_slippage_cost
 
         step_net = target * float(r_val) - tx

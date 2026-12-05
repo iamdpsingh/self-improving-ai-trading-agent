@@ -1,4 +1,4 @@
-"""Stateful, idempotent paper-trading session engine with RiskGuard and auto-rollback."""
+"""Stateful paper trading with session-scoped risk halts and explicit inventory accounting."""
 
 import json
 import math
@@ -165,7 +165,7 @@ class PaperTradingManager:
         return self.get_session(session_id)
 
     def step_session(self, session_id: str, bars: list[dict], *, actor: str = "operator") -> dict:
-        """Idempotently process new market bars, enforce RiskLimits, and trigger auto-rollback if breached."""
+        """Process bars and halt only this session on risk breaches; deployment rollback is admin-only."""
         sanitize_identifier(session_id, field="session_id")
         sanitize_identifier(actor, field="actor")
         if not isinstance(bars, list) or not bars:
@@ -181,8 +181,6 @@ class PaperTradingManager:
                 raise AgentError("Causal violation: bar available_at exceeds decision timestamp")
             validated_bars.append(bar)
 
-        rollback_triggered = False
-        rollback_reason: str | None = None
         with self.db.transaction() as db:
             self._ensure_tables(db)
             sess_row = db.execute(
@@ -250,6 +248,7 @@ class PaperTradingManager:
                 if last_bar_ts is not None and bar.timestamp <= last_bar_ts:
                     raise AgentError("Out-of-order bar timestamp")
 
+                outage = False
                 if last_bar_ts is not None:
                     prev_dt = datetime.fromisoformat(last_bar_ts.replace("Z", "+00:00"))
                     cur_dt = datetime.fromisoformat(bar.timestamp.replace("Z", "+00:00"))
@@ -257,7 +256,7 @@ class PaperTradingManager:
                     if gap_sec > state["max_stale_seconds"]:
                         status = "halted"
                         state["halt_reason"] = "stale_market_data_outage"
-                        state["position"] = 0.0
+                        outage = True
                         state["risk_violations"] += 1
                         risk_events.append("stale_market_data_outage")
                         self.db.append_audit(
@@ -270,7 +269,6 @@ class PaperTradingManager:
                                 "gap_seconds": gap_sec,
                             },
                         )
-                        break
 
                 history_bars.append(bar.model_dump())
                 if len(history_bars) > 64:
@@ -284,7 +282,17 @@ class PaperTradingManager:
                     else 0.0
                 )
 
-                if len(history_bars) < 2:
+                marked_equity = max(
+                    1e-6, float(state["equity"]) * (1.0 + prev_pos * step_ret_asset)
+                )
+                marked_peak = max(float(state["peak_equity"]), marked_equity)
+                marked_drawdown = (marked_peak - marked_equity) / marked_peak
+                if outage or marked_drawdown > min(
+                    state["auto_rollback_drawdown"], limits.max_drawdown
+                ):
+                    # A halt forbids new orders; it cannot manufacture an inventory close.
+                    raw_signal = prev_pos
+                elif len(history_bars) < 2:
                     raw_signal = 0.0
                 else:
                     feat_row = _extract_feature_row(history_bars, state["feature_version"])
@@ -307,6 +315,10 @@ class PaperTradingManager:
                         desired_pos = prev_pos + math.copysign(limits.max_daily_turnover, delta)
                         state["risk_violations"] += 1
 
+                if outage or marked_drawdown > min(
+                    state["auto_rollback_drawdown"], limits.max_drawdown
+                ):
+                    desired_pos = prev_pos
                 desired_delta = desired_pos - prev_pos
                 if limits.max_volume_participation < 1.0 or bar.volume <= 0.0:
                     pos_vols = [b["volume"] for b in history_bars if b["volume"] > 0.0]
@@ -333,21 +345,17 @@ class PaperTradingManager:
                 peak_equity = max(float(state["peak_equity"]), new_equity)
                 drawdown = (peak_equity - new_equity) / peak_equity
 
-                risk_event: str | None = None
-                if drawdown > state["auto_rollback_drawdown"]:
+                risk_event: str | None = "stale_market_data_outage" if outage else None
+                if not outage and drawdown > state["auto_rollback_drawdown"]:
                     risk_event = "auto_rollback_drawdown_breached"
                     risk_events.append(risk_event)
                     state["risk_violations"] += 1
-                    filled_pos = 0.0
-                    status = "rolled_back"
+                    status = "halted"
                     state["halt_reason"] = risk_event
-                    rollback_triggered = True
-                    rollback_reason = f"paper_auto_rollback:{session_id}"
-                elif drawdown > limits.max_drawdown:
+                elif not outage and drawdown > limits.max_drawdown:
                     risk_event = "max_drawdown_breached"
                     risk_events.append(risk_event)
                     state["risk_violations"] += 1
-                    filled_pos = 0.0
                     status = "halted"
                     state["halt_reason"] = risk_event
 
@@ -418,25 +426,6 @@ class PaperTradingManager:
                     },
                 )
 
-        # Execute deployment rollback outside the open SQLite transaction to avoid lock contention
-        rollback_result = None
-        if rollback_triggered and rollback_reason:
-            try:
-                rollback_result = self.engine.rollback(actor=actor, reason=rollback_reason)
-            except AgentError as exc:
-                rollback_result = {"rolled_back": False, "detail": str(exc)}
-            with self.db.transaction() as db:
-                row = db.execute(
-                    "SELECT state_json FROM paper_sessions WHERE session_id=?", (session_id,)
-                ).fetchone()
-                if row:
-                    cur_state = json.loads(row["state_json"])
-                    cur_state["rollback_result"] = rollback_result
-                    db.execute(
-                        "UPDATE paper_sessions SET state_json=?, updated_at=? WHERE session_id=?",
-                        (canonical_json(cur_state), now_utc(), session_id),
-                    )
-
         return {
             "session_id": session_id,
             "status": status,
@@ -449,8 +438,8 @@ class PaperTradingManager:
             "risk_events": risk_events,
             "halted": status != "active",
             "halt_reason": state.get("halt_reason"),
-            "rollback_triggered": rollback_triggered,
-            "rollback_result": rollback_result,
+            "rollback_triggered": False,
+            "rollback_result": None,
             "orders": new_orders,
         }
 

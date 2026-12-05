@@ -1,0 +1,122 @@
+FFFFF.FFFFFFFFFF                                                         [100%]
+=================================== FAILURES ===================================
+_______ test_researcher_paper_halt_never_changes_global_deployment[old] ________
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:115: in test_researcher_paper_halt_never_changes_global_deployment
+    assert result["status"] == "halted"
+E   AssertionError: assert 'rolled_back' == 'halted'
+E     
+E     - halted
+E     + rolled_back
+_______ test_researcher_paper_halt_never_changes_global_deployment[new] ________
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:115: in test_researcher_paper_halt_never_changes_global_deployment
+    assert result["status"] == "halted"
+E   AssertionError: assert 'rolled_back' == 'halted'
+E     
+E     - halted
+E     + rolled_back
+____________ test_outage_retains_inventory_and_persists_marked_loss ____________
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:137: in test_outage_retains_inventory_and_persists_marked_loss
+    assert result["equity"] == pytest.approx(43750)
+E   assert 100000.0 == 43750 ± 0.04375
+E     
+E     comparison failed
+E     Obtained: 100000.0
+E     Expected: 43750 ± 0.04375
+__________ test_future_volume_cannot_change_historical_execution[1.0] __________
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:160: in test_future_volume_cannot_change_historical_execution
+    assert results[0]["net_returns"][:10] == results[1]["net_returns"][:10]
+E   assert [0.005, 0.01,...01, 0.01, ...] == [0.01, 0.01, ...01, 0.01, ...]
+E     
+E     At index 0 diff: 0.005 != 0.01
+E     Use -v to get more diff
+_______ test_future_volume_cannot_change_historical_execution[100000.0] ________
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:160: in test_future_volume_cannot_change_historical_execution
+    assert results[0]["net_returns"][:10] == results[1]["net_returns"][:10]
+E   assert [0.005, 0.01,...01, 0.01, ...] == [5e-06, 1e-05...5, 3e-05, ...]
+E     
+E     At index 0 diff: 0.005 != 5e-06
+E     Use -v to get more diff
+_____ test_l2_executable_quantity_controls_pnl_and_fill_statistics[0.001] ______
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:174: in test_l2_executable_quantity_controls_pnl_and_fill_statistics
+    assert result["net_returns"][0] == pytest.approx(expected_first, abs=1e-15)
+E   assert 0.009649999999999891 == 1.44749999999...e-09 ± 1.0e-15
+E     
+E     comparison failed
+E     Obtained: 0.009649999999999891
+E     Expected: 1.4474999999999835e-09 ± 1.0e-15
+_______ test_portfolio_matches_independent_holdings_and_cash_oracle[0.0] _______
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:205: in test_portfolio_matches_independent_holdings_and_cash_oracle
+    assert result["avg_turnover"] == pytest.approx(np.mean(turnover))
+E   assert 0.020588235294117647 == 0.053410059676044355 ± 5.3e-08
+E     
+E     comparison failed
+E     Obtained: 0.020588235294117647
+E     Expected: 0.053410059676044355 ± 5.3e-08
+______ test_portfolio_matches_independent_holdings_and_cash_oracle[15.0] _______
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:204: in test_portfolio_matches_independent_holdings_and_cash_oracle
+    assert result["equity_curve"] == pytest.approx(curve)
+E   AssertionError: assert [1.03395, 1.0...57235867, ...] == approx([1.033...33 ± 3.2e-06])
+E     
+E     comparison failed. Mismatched elements: 33 / 34:
+E     Max absolute difference: 0.005200164601763646
+E     Max relative difference: 0.001616166163211042
+E     Index | Obtained           | Expected                    
+E     1     | 1.07013825         | 1.07008575 ± 1.1e-06        
+E     2     | 1.10759308875      | 1.1074844688750003 ± 1.1e-06...
+E     
+E     ...Full output truncated, use '-vv' to show
+_____________ test_actual_failed_latency_stress_prevents_promotion _____________
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:220: in test_actual_failed_latency_stress_prevents_promotion
+    assert result["trials"][0]["validation_passed"] is False
+E   assert True is False
+_____ test_failed_stress_cannot_be_reaccepted_by_cumulative_gate[False-1] ______
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:240: in test_failed_stress_cannot_be_reaccepted_by_cumulative_gate
+    assert result["promoted"] is False
+E   assert True is False
+_____ test_failed_stress_cannot_be_reaccepted_by_cumulative_gate[False-2] ______
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:240: in test_failed_stress_cannot_be_reaccepted_by_cumulative_gate
+    assert result["promoted"] is False
+E   assert True is False
+______ test_failed_stress_cannot_be_reaccepted_by_cumulative_gate[True-1] ______
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:240: in test_failed_stress_cannot_be_reaccepted_by_cumulative_gate
+    assert result["promoted"] is False
+E   assert True is False
+______ test_failed_stress_cannot_be_reaccepted_by_cumulative_gate[True-2] ______
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:240: in test_failed_stress_cannot_be_reaccepted_by_cumulative_gate
+    assert result["promoted"] is False
+E   assert True is False
+_____ test_ensemble_cv_retrains_components_and_reports_actual_folds[False] _____
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:297: in test_ensemble_cv_retrains_components_and_reports_actual_folds
+    assert result["cv_metrics"]["folds"] == 4
+E   assert 0 == 4
+_____ test_ensemble_cv_retrains_components_and_reports_actual_folds[True] ______
+../../../self-improving-ai-trading-agent/tests/test_review_regressions.py:297: in test_ensemble_cv_retrains_components_and_reports_actual_folds
+    assert result["cv_metrics"]["folds"] == 4
+E   assert 0 == 4
+=============================== warnings summary ===============================
+../../../self-improving-ai-trading-agent/.venv/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+../../../self-improving-ai-trading-agent/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_researcher_paper_halt_never_changes_global_deployment[old]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_researcher_paper_halt_never_changes_global_deployment[new]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_outage_retains_inventory_and_persists_marked_loss
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_future_volume_cannot_change_historical_execution[1.0]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_future_volume_cannot_change_historical_execution[100000.0]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_l2_executable_quantity_controls_pnl_and_fill_statistics[0.001]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_portfolio_matches_independent_holdings_and_cash_oracle[0.0]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_portfolio_matches_independent_holdings_and_cash_oracle[15.0]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_actual_failed_latency_stress_prevents_promotion
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_failed_stress_cannot_be_reaccepted_by_cumulative_gate[False-1]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_failed_stress_cannot_be_reaccepted_by_cumulative_gate[False-2]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_failed_stress_cannot_be_reaccepted_by_cumulative_gate[True-1]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_failed_stress_cannot_be_reaccepted_by_cumulative_gate[True-2]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_ensemble_cv_retrains_components_and_reports_actual_folds[False]
+FAILED ../../../self-improving-ai-trading-agent/tests/test_review_regressions.py::test_ensemble_cv_retrains_components_and_reports_actual_folds[True]
+15 failed, 1 passed, 2 warnings in 3.80s

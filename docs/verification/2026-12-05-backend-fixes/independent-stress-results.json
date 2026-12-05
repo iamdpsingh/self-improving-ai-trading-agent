@@ -1,0 +1,190 @@
+{
+  "fault_injection": {
+    "promoted": false,
+    "selected": null,
+    "selected_stress_battery": null,
+    "failed_stress_blocked": true
+  },
+  "actual_synthetic_scenario": {
+    "generator": {
+      "count": 2400,
+      "seed": 21,
+      "regime": "mean_reverting"
+    },
+    "promoted": false,
+    "selected": null,
+    "rejection_reason": "no_candidate_passed_validation_and_stress_gates",
+    "trials": [
+      {
+        "model_id": "ridge_alpha",
+        "fit_spec": {
+          "kind": "ridge_alpha",
+          "params": {}
+        },
+        "round_num": 1,
+        "framework": "sklearn_ridge",
+        "rationale": "Round 1 baseline candidate family 'ridge_alpha' (v1).",
+        "params": {},
+        "train_sharpe": 6.503103033342527,
+        "val_metrics": {
+          "sharpe": 6.317327118889159,
+          "total_return": 1.6124878179678475,
+          "max_drawdown": 0.016140850116353987,
+          "avg_turnover": 0.9211961006552242,
+          "dsr": 1.0,
+          "killed": false,
+          "kill_reason": null,
+          "risk_violations": 0,
+          "total_cost_drag": 0.16945536292929267,
+          "fill_rate": 1.0,
+          "sortino_ratio": 15.504875009528563,
+          "calmar_ratio": 31.09367395819014,
+          "sharpe_ci": {
+            "mean": 6.256393242734095,
+            "low": 5.036452493883113,
+            "high": 7.340411701155523,
+            "std": 0.5638536047707096
+          },
+          "avg_l2_slippage_bps": 0.0
+        },
+        "stress_metrics": {
+          "sharpe": 5.607456755384368,
+          "total_return": 2.5510692787901355,
+          "max_drawdown": 0.025090816239845253,
+          "avg_turnover": 0.9211961006552242,
+          "dsr": 1.0,
+          "killed": false,
+          "kill_reason": null,
+          "risk_violations": 0,
+          "total_cost_drag": 0.42363840732323166,
+          "fill_rate": 1.0,
+          "sortino_ratio": 12.924333827592314,
+          "calmar_ratio": 28.312457169164368,
+          "sharpe_ci": {
+            "mean": 5.542483696110495,
+            "low": 4.32447681762087,
+            "high": 6.639590617915953,
+            "std": 0.5664273087255057
+          },
+          "avg_l2_slippage_bps": 0.0
+        },
+        "stress_battery": {
+          "scenarios": {
+            "cost_vol_stress": {
+              "sharpe": 5.607456755384368,
+              "total_return": 2.5510692787901355,
+              "max_drawdown": 0.025090816239845253,
+              "avg_turnover": 0.9211961006552242,
+              "dsr": 1.0,
+              "killed": false,
+              "kill_reason": null,
+              "risk_violations": 0,
+              "total_cost_drag": 0.42363840732323166,
+              "fill_rate": 1.0,
+              "sortino_ratio": 12.924333827592314,
+              "calmar_ratio": 28.312457169164368,
+              "sharpe_ci": {
+                "mean": 5.542483696110495,
+                "low": 4.32447681762087,
+                "high": 6.639590617915953,
+                "std": 0.5664273087255057
+              },
+              "avg_l2_slippage_bps": 0.0
+            },
+            "latency_shock": {
+              "sharpe": -2.109191547538465,
+              "total_return": -0.19898000780662983,
+              "max_drawdown": 0.20225830550026846,
+              "avg_turnover": 0.3703991294803044,
+              "dsr": 0.00025040026939451246,
+              "killed": true,
+              "kill_reason": "max_drawdown_breached",
+              "risk_violations": 1,
+              "total_cost_drag": 0.0679906332943509,
+              "fill_rate": 1.0,
+              "sortino_ratio": -2.456921456142562,
+              "calmar_ratio": -0.44343442282522305,
+              "sharpe_ci": {
+                "mean": -2.062712388601089,
+                "low": -3.3221255080539027,
+                "high": -0.5770371715805592,
+                "std": 0.757817391896797
+              },
+              "avg_l2_slippage_bps": 0.0
+            },
+            "liquidity_shock": {
+              "sharpe": 5.301805256795018,
+              "total_return": 0.6991148125642404,
+              "max_drawdown": 0.013478767034266217,
+              "avg_turnover": 0.45830102478177753,
+              "dsr": 1.0,
+              "killed": false,
+              "kill_reason": null,
+              "risk_violations": 0,
+              "total_cost_drag": 0.11427085734747788,
+              "fill_rate": 0.7374598607983113,
+              "sortino_ratio": 13.690750580403417,
+              "calmar_ratio": 18.675064362620795,
+              "sharpe_ci": {
+                "mean": 5.288020379926366,
+                "low": 4.3450878520084935,
+                "high": 6.097781316243158,
+                "std": 0.4608285975364837
+              },
+              "avg_l2_slippage_bps": 0.0
+            },
+            "signal_misspecification": {
+              "sharpe": 6.157995379009185,
+              "total_return": 1.5346759007076969,
+              "max_drawdown": 0.020373950712456002,
+              "avg_turnover": 0.9196135504588637,
+              "dsr": 1.0,
+              "killed": false,
+              "kill_reason": null,
+              "risk_violations": 0,
+              "total_cost_drag": 0.16891827285229447,
+              "fill_rate": 1.0,
+              "sortino_ratio": 14.68473283581261,
+              "calmar_ratio": 23.69532621538368,
+              "sharpe_ci": {
+                "mean": 6.097713863751133,
+                "low": 4.911550416235816,
+                "high": 7.193612138024631,
+                "std": 0.5868604005592356
+              },
+              "avg_l2_slippage_bps": 0.0
+            }
+          },
+          "worst_drawdown": 0.20225830550026846,
+          "any_killed": true,
+          "all_passed": false
+        },
+        "cv_metrics": {
+          "folds": 4,
+          "fold_sharpes": [
+            4.969252658001302,
+            5.244226723915337,
+            7.750720761605913,
+            7.44547267684071
+          ],
+          "mean_sharpe": 6.352418205090816,
+          "std_sharpe": 1.4481313715008077,
+          "min_sharpe": 4.969252658001302,
+          "positive_fold_ratio": 1.0
+        },
+        "seed_stability": {
+          "count": 1,
+          "sharpes": [
+            6.317327118889159
+          ],
+          "mean_sharpe": 6.317327118889159,
+          "std_sharpe": 0.0
+        },
+        "val_sharpe_gain": 9.244323018054896,
+        "validation_passed": false
+      }
+    ],
+    "holdout": null,
+    "failed_stress_blocked": true
+  }
+}

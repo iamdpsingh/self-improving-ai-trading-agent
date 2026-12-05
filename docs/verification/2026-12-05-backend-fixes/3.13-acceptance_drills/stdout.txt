@@ -1,0 +1,57 @@
+{
+  "component_id": 81,
+  "drills": {
+    "backup_restore": {
+      "db_sha256_prefix": "97b597da67df04af",
+      "passed": true,
+      "restored_audit_count": 13
+    },
+    "failed_adaptation_rejection": {
+      "passed": true,
+      "rejection_reason": "no_candidate_passed_validation_and_stress_gates"
+    },
+    "hmac_audit_verification": {
+      "event_count": 13,
+      "passed": true,
+      "valid": true
+    },
+    "holdout_reuse_block": {
+      "passed": true
+    },
+    "institutional_portfolio_and_walk_forward": {
+      "passed": true,
+      "portfolio_sharpe": 3.0095,
+      "portfolio_steps": 89,
+      "wf_stitched_sharpe": 3.7783,
+      "wf_windows": 8
+    },
+    "latency_and_throughput": {
+      "paper_bars_per_sec": 940.7,
+      "passed": true,
+      "predict_p50_ms": 2.45,
+      "predict_p95_ms": 2.834
+    },
+    "multi_round_improvement": {
+      "elapsed_s": 0.968,
+      "passed": true,
+      "rounds_executed": 2,
+      "selected_model": "temporal_attention",
+      "total_trials": 8
+    },
+    "paper_restart_replay_idempotency": {
+      "equity_preserved": 105917.5914,
+      "passed": true,
+      "replayed_skipped": 20
+    },
+    "provider_outage_halt": {
+      "halt_reason": "stale_market_data_outage",
+      "passed": true
+    },
+    "session_drawdown_halt": {
+      "passed": true,
+      "unchanged_active_model": "hist_gbm",
+      "unchanged_active_version": 1
+    }
+  }
+}
+PASS: Project 81 operational, quality, and failure-recovery acceptance drills

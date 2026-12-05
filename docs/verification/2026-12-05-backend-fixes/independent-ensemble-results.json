@@ -1,0 +1,221 @@
+{
+  "model_id": "weighted_ensemble_r2",
+  "fit_spec": {
+    "kind": "weighted_ensemble",
+    "params": {
+      "gain": 0.95
+    },
+    "components": [
+      [
+        0.5,
+        {
+          "kind": "ridge_alpha",
+          "params": {}
+        }
+      ],
+      [
+        0.5,
+        {
+          "kind": "elastic_net",
+          "params": {}
+        }
+      ]
+    ]
+  },
+  "round_num": 2,
+  "framework": "weighted_ensemble",
+  "rationale": "Independent CV gate probe",
+  "params": {
+    "gain": 0.95
+  },
+  "train_sharpe": 6.476546683267784,
+  "val_metrics": {
+    "sharpe": 6.338360534850526,
+    "total_return": 1.1599536081338968,
+    "max_drawdown": 0.012970603355891794,
+    "avg_turnover": 0.7426070533425052,
+    "dsr": 1.0,
+    "killed": false,
+    "kill_reason": null,
+    "risk_violations": 0,
+    "total_cost_drag": 0.1315188993023895,
+    "fill_rate": 1.0,
+    "sortino_ratio": 14.862898057438763,
+    "calmar_ratio": 29.731020444438336,
+    "sharpe_ci": {
+      "mean": 6.278876721720738,
+      "low": 5.067173641198774,
+      "high": 7.389889286233763,
+      "std": 0.5834464358791509
+    },
+    "avg_l2_slippage_bps": 0.0
+  },
+  "stress_metrics": {
+    "sharpe": 5.643332491259444,
+    "total_return": 1.776500098676602,
+    "max_drawdown": 0.02011708157644257,
+    "avg_turnover": 0.7426070533425052,
+    "dsr": 1.0,
+    "killed": false,
+    "kill_reason": null,
+    "risk_violations": 0,
+    "total_cost_drag": 0.32879724825597373,
+    "fill_rate": 1.0,
+    "sortino_ratio": 12.507065942795414,
+    "calmar_ratio": 26.898156477733895,
+    "sharpe_ci": {
+      "mean": 5.580249249141664,
+      "low": 4.395730476090202,
+      "high": 6.680024727573955,
+      "std": 0.5835036616784293
+    },
+    "avg_l2_slippage_bps": 0.0
+  },
+  "stress_battery": {
+    "scenarios": {
+      "cost_vol_stress": {
+        "sharpe": 5.643332491259444,
+        "total_return": 1.776500098676602,
+        "max_drawdown": 0.02011708157644257,
+        "avg_turnover": 0.7426070533425052,
+        "dsr": 1.0,
+        "killed": false,
+        "kill_reason": null,
+        "risk_violations": 0,
+        "total_cost_drag": 0.32879724825597373,
+        "fill_rate": 1.0,
+        "sortino_ratio": 12.507065942795414,
+        "calmar_ratio": 26.898156477733895,
+        "sharpe_ci": {
+          "mean": 5.580249249141664,
+          "low": 4.395730476090202,
+          "high": 6.680024727573955,
+          "std": 0.5835036616784293
+        },
+        "avg_l2_slippage_bps": 0.0
+      },
+      "latency_shock": {
+        "sharpe": -2.401354949071087,
+        "total_return": -0.19782596307382772,
+        "max_drawdown": 0.20099842716945257,
+        "avg_turnover": 0.3871974114501065,
+        "dsr": 5.440546817898195e-07,
+        "killed": true,
+        "kill_reason": "max_drawdown_breached",
+        "risk_violations": 1,
+        "total_cost_drag": 0.06833416758572355,
+        "fill_rate": 1.0,
+        "sortino_ratio": -2.7818392058144497,
+        "calmar_ratio": -0.4434515555666963,
+        "sharpe_ci": {
+          "mean": -2.3994198073823854,
+          "low": -3.7091994061712845,
+          "high": -0.9008133437122448,
+          "std": 0.7076268945456472
+        },
+        "avg_l2_slippage_bps": 0.0
+      },
+      "liquidity_shock": {
+        "sharpe": 5.580789801368992,
+        "total_return": 0.6430298984014766,
+        "max_drawdown": 0.013219465711062039,
+        "avg_turnover": 0.4392795882247018,
+        "dsr": 1.0,
+        "killed": false,
+        "kill_reason": null,
+        "risk_violations": 0,
+        "total_cost_drag": 0.10882731323210262,
+        "fill_rate": 0.8011325759340818,
+        "sortino_ratio": 14.109715620720623,
+        "calmar_ratio": 17.704831437233235,
+        "sharpe_ci": {
+          "mean": 5.5489916493410485,
+          "low": 4.519670351855487,
+          "high": 6.473430912413253,
+          "std": 0.5089319597860601
+        },
+        "avg_l2_slippage_bps": 0.0
+      },
+      "signal_misspecification": {
+        "sharpe": 6.1660199065762065,
+        "total_return": 1.1209505945282978,
+        "max_drawdown": 0.01641933818667139,
+        "avg_turnover": 0.7479439420675318,
+        "dsr": 1.0,
+        "killed": false,
+        "kill_reason": null,
+        "risk_violations": 0,
+        "total_cost_drag": 0.13251914450876437,
+        "fill_rate": 1.0,
+        "sortino_ratio": 14.149198470516492,
+        "calmar_ratio": 22.837495018002027,
+        "sharpe_ci": {
+          "mean": 6.106878071612082,
+          "low": 4.948689372904817,
+          "high": 7.250365583311027,
+          "std": 0.6019976115412652
+        },
+        "avg_l2_slippage_bps": 0.0
+      }
+    },
+    "worst_drawdown": 0.20099842716945257,
+    "any_killed": true,
+    "all_passed": false
+  },
+  "cv_metrics": {
+    "folds": 4,
+    "fold_sharpes": [
+      4.889428698311468,
+      5.301630809490215,
+      7.794263281619416,
+      7.5258532312123485
+    ],
+    "mean_sharpe": 6.3777940051583615,
+    "std_sharpe": 1.4941869258364684,
+    "min_sharpe": 4.889428698311468,
+    "positive_fold_ratio": 1.0
+  },
+  "seed_stability": {
+    "count": 1,
+    "sharpes": [
+      6.338360534850526
+    ],
+    "mean_sharpe": 6.338360534850526,
+    "std_sharpe": 0.0
+  },
+  "val_sharpe_gain": 6.338360534850526,
+  "validation_passed": false,
+  "cpcv_metrics": {
+    "n_splits": 6,
+    "n_test_groups": 2,
+    "n_combinations": 15,
+    "oos_sharpes": [
+      4.826207905015192,
+      5.548047655345666,
+      7.124229199044411,
+      6.087873629992996,
+      6.649615649845657,
+      4.745972779631535,
+      6.564171180670029,
+      5.418180367280964,
+      6.016769746741332,
+      7.074122847472266,
+      5.8526496269484465,
+      6.422561289212891,
+      7.694357542854259,
+      8.278243650982624,
+      7.156375485510578
+    ],
+    "mean_oos_sharpe": 6.3639585704365915,
+    "median_oos_sharpe": 6.422561289212891,
+    "min_oos_sharpe": 4.745972779631535,
+    "pbo": 0.0,
+    "positive_combination_ratio": 1.0
+  },
+  "requested_gates": {
+    "enable_cpcv": true,
+    "max_pbo": 0,
+    "min_positive_folds": 1,
+    "min_cv_sharpe": 0
+  }
+}

@@ -453,6 +453,36 @@ def _build_weighted_ensemble(
     }
 
 
+def _fit_candidate_spec(
+    spec, x_train, y_train, x_val, x_holdout, seed, *, feature_version, feature_names
+):
+    """Refit a fixed candidate recipe, including every nested ensemble constituent."""
+    if spec["kind"] != "weighted_ensemble":
+        return _train_and_predict(
+            spec["kind"], x_train, y_train, x_val, x_holdout, seed, params=spec.get("params")
+        )
+    components = []
+    for idx, (weight, child) in enumerate(spec["components"]):
+        candidate = _fit_candidate_spec(
+            child,
+            x_train,
+            y_train,
+            x_val,
+            x_holdout,
+            seed,
+            feature_version=feature_version,
+            feature_names=feature_names,
+        )
+        components.append((weight, {"model_id": f"component_{idx}", "cand_obj": candidate}))
+    return _build_weighted_ensemble(
+        components,
+        x_tr=x_train,
+        gain=float(spec.get("params", {}).get("gain", 0.9)),
+        feature_version=feature_version,
+        feature_names=feature_names,
+    )
+
+
 def _generate_refinement_specs(
     round_num: int,
     prev_entries: list[dict],
@@ -688,78 +718,54 @@ class TradingAgentEngine:
             volumes=splits.get("volumes_val"),
         )
 
+        fit_spec = {"kind": kind, "params": params}
         if kind == "weighted_ensemble":
-            cv_metrics = {
-                "folds": 0,
-                "fold_sharpes": [],
-                "mean_sharpe": float(val_m["sharpe"]),
-                "std_sharpe": 0.0,
-                "min_sharpe": float(val_m["sharpe"]),
-                "positive_fold_ratio": 1.0 if val_m["sharpe"] > 0.0 else 0.0,
-            }
-        else:
+            fit_spec["components"] = [
+                [
+                    weight,
+                    entry.get("fit_spec")
+                    or {
+                        "kind": entry.get("kind", entry["model_id"]),
+                        "params": entry.get("params", {}),
+                    },
+                ]
+                for weight, entry in spec["components"]
+            ]
 
-            def _cv_eval(x_tr_f, y_tr_f, x_te_f, y_te_f) -> float:
-                if len(y_te_f) < 10:
-                    return 0.0
-                c_f = _train_and_predict(
-                    kind, x_tr_f, y_tr_f, x_te_f, x_te_f, cfg.seed, params=params
-                )
-                return float(
-                    evaluate_strategy(c_f["val_signals"], y_te_f, cfg.risk_limits, n_trials=1)[
-                        "sharpe"
-                    ]
-                )
+        def _cv_eval(x_tr_f, y_tr_f, x_te_f, y_te_f) -> float:
+            if len(y_te_f) < 10:
+                return 0.0
+            fitted = _fit_candidate_spec(
+                fit_spec,
+                x_tr_f,
+                y_tr_f,
+                x_te_f,
+                x_te_f,
+                cfg.seed,
+                feature_version=cfg.feature_version,
+                feature_names=splits["feature_names"],
+            )
+            return float(
+                evaluate_strategy(fitted["val_signals"], y_te_f, cfg.risk_limits, n_trials=1)[
+                    "sharpe"
+                ]
+            )
 
-            cv_metrics = evaluate_purged_cv(
+        cv_metrics = evaluate_purged_cv(
+            splits["x_train"], splits["y_train"], _cv_eval, n_splits=4, purge_bars=2, embargo_bars=2
+        )
+        cpcv_metrics = None
+        if cfg.enable_cpcv:
+            n_tr = len(splits["y_train"])
+            cpcv_metrics = _run_cpcv(
                 splits["x_train"],
                 splits["y_train"],
                 _cv_eval,
-                n_splits=4,
+                n_splits=6 if n_tr >= 48 else 4,
+                n_test_groups=2 if n_tr >= 48 else 1,
                 purge_bars=2,
                 embargo_bars=2,
             )
-
-        cpcv_metrics = None
-        if cfg.enable_cpcv:
-            if kind == "weighted_ensemble":
-                cpcv_metrics = {
-                    "n_splits": 0,
-                    "n_test_groups": 0,
-                    "n_combinations": 0,
-                    "oos_sharpes": [],
-                    "mean_oos_sharpe": float(val_m["sharpe"]),
-                    "median_oos_sharpe": float(val_m["sharpe"]),
-                    "min_oos_sharpe": float(val_m["sharpe"]),
-                    "pbo": 0.0 if val_m["sharpe"] > 0.0 else 1.0,
-                    "positive_combination_ratio": 1.0 if val_m["sharpe"] > 0.0 else 0.0,
-                }
-            else:
-                n_tr = len(splits["y_train"])
-                cpcv_splits = 6 if n_tr >= 48 else 4
-                cpcv_test_groups = 2 if n_tr >= 48 else 1
-
-                def _cpcv_eval(x_tr_f, y_tr_f, x_te_f, y_te_f) -> float:
-                    if len(y_te_f) < 10:
-                        return 0.0
-                    c_f = _train_and_predict(
-                        kind, x_tr_f, y_tr_f, x_te_f, x_te_f, cfg.seed, params=params
-                    )
-                    return float(
-                        evaluate_strategy(c_f["val_signals"], y_te_f, cfg.risk_limits, n_trials=1)[
-                            "sharpe"
-                        ]
-                    )
-
-                cpcv_metrics = _run_cpcv(
-                    splits["x_train"],
-                    splits["y_train"],
-                    _cpcv_eval,
-                    n_splits=cpcv_splits,
-                    n_test_groups=cpcv_test_groups,
-                    purge_bars=2,
-                    embargo_bars=2,
-                )
 
         val_gain = val_m["sharpe"] - base_val["sharpe"]
         val_ok = (
@@ -769,12 +775,15 @@ class TradingAgentEngine:
             and val_m["risk_violations"] == 0
             and stress_m["max_drawdown"] <= cfg.max_stress_drawdown
             and not stress_m["killed"]
+            and stress_battery["all_passed"]
+            and stress_battery["worst_drawdown"] <= cfg.max_stress_drawdown
             and cv_metrics["mean_sharpe"] >= cfg.min_cv_sharpe
             and cv_metrics["positive_fold_ratio"] >= cfg.min_positive_folds
             and (cpcv_metrics is None or cpcv_metrics["pbo"] <= cfg.max_pbo)
         )
         out = {
             "model_id": spec["model_id"],
+            "fit_spec": fit_spec,
             "round_num": round_num,
             "framework": cand["framework"],
             "rationale": spec["rationale"],
@@ -929,6 +938,8 @@ class TradingAgentEngine:
                     and final_val_m["risk_violations"] == 0
                     and entry["stress_metrics"]["max_drawdown"] <= cfg.max_stress_drawdown
                     and not entry["stress_metrics"]["killed"]
+                    and entry["stress_battery"]["all_passed"]
+                    and entry["stress_battery"]["worst_drawdown"] <= cfg.max_stress_drawdown
                     and entry["cv_metrics"]["mean_sharpe"] >= cfg.min_cv_sharpe
                     and entry["cv_metrics"]["positive_fold_ratio"] >= cfg.min_positive_folds
                     and (not cfg.enable_cpcv or entry["cpcv_metrics"]["pbo"] <= cfg.max_pbo)
