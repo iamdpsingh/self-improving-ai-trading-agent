@@ -1,5 +1,11 @@
 .venv/
+__pycache__/
+*.pyc
 .pytest_cache/
 .ruff_cache/
 .coverage
+.coverage.*
 .local/
+dist/
+build/
+*.egg-info/
