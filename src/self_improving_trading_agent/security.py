@@ -114,6 +114,7 @@ class AgentDatabase:
             if fresh:
                 db.executescript(SCHEMA)
                 db.execute("PRAGMA user_version=1")
+                db.commit()
             if db.execute("PRAGMA user_version").fetchone()[0] != 1:
                 raise AgentError("Incompatible database schema version")
 
