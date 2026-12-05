@@ -1,0 +1,34 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.13.4, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0, platformdirs-4.14.9, anyio-4.16.0
+collected 93 items
+
+tests/test_advanced.py ..........                                        [ 10%]
+tests/test_agent.py ...                                                  [ 13%]
+tests/test_fintech_boundaries.py .......................                 [ 38%]
+tests/test_institutional.py .....                                        [ 44%]
+tests/test_reference_bundle.py .....                                     [ 49%]
+tests/test_regressions.py ..................                             [ 68%]
+tests/test_restore_regressions.py .........                              [ 78%]
+tests/test_review_regressions.py ................                        [ 95%]
+tests/test_ui_and_api.py ....                                            [100%]
+
+=============================== warnings summary ===============================
+../.verification/agent81-fintech-py313/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/agent81-fintech-py313/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+../.verification/agent81-fintech-py313/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/agent81-fintech-py313/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform darwin, python 3.13.4-final-0 _______________
+
+Coverage JSON written to file .local/fintech-coverage313.json
+Required test coverage of 90% reached. Total coverage: 91.24%
+======================= 93 passed, 2 warnings in 55.08s ========================

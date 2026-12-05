@@ -10,7 +10,7 @@ from scipy.stats import kurtosis, norm, skew
 class RiskLimits(BaseModel):
     """Independent deterministic risk boundaries enforced outside adaptive policies."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     max_leverage: float = Field(default=1.0, gt=0.0, le=5.0)
     max_drawdown: float = Field(default=0.20, gt=0.01, le=0.95)
     max_daily_turnover: float = Field(default=2.0, gt=0.0, le=10.0)

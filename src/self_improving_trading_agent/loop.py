@@ -66,7 +66,7 @@ _ALLOWED_CANDIDATE_FAMILIES = {
 class LoopConfig(BaseModel):
     """Predeclared acceptance thresholds and candidate families for the improvement loop."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     experiment_id: str = Field(min_length=1, max_length=64)
     actor: str = Field(default="researcher", min_length=1, max_length=64)
     min_sharpe_improvement: float = Field(default=0.10, ge=0.0, le=5.0)

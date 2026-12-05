@@ -1,0 +1,14 @@
+Building source distribution...
+Traceback (most recent call last):
+  File "<string>", line 8, in <module>
+ModuleNotFoundError: No module named 'hatchling'
+error: Failed to build `/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent`
+  cause: The build backend returned an error
+  cause: Call to `hatchling.build.build_sdist` failed (exit status: 1)
+
+hint: This error likely indicates that `self-improving-ai-trading-agent@0.3.0` depends on `hatchling`, but doesn't declare it as a build dependency. If `self-improving-ai-trading-agent` is a first-party package, consider adding `hatchling` to its `build-system.requires`. Otherwise, either add it to your `pyproject.toml` under:
+
+[tool.uv.extra-build-dependencies]
+self-improving-ai-trading-agent = ["hatchling"]
+
+or `uv pip install hatchling` into the environment and re-run with `--no-build-isolation`.

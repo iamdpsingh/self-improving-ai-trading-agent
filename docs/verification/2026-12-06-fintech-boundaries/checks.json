@@ -1,0 +1,175 @@
+{
+  "status": "PASS",
+  "component_id": 81,
+  "base_commit": "93acc9539dfaa5a58c388e5b3cd6ed2b72685a84",
+  "tests_each_python": 93,
+  "coverage_percent_each": 91.24,
+  "checks": [
+    {
+      "check": "lint",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "ruff",
+        "check",
+        "."
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "format",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "ruff",
+        "format",
+        "--check",
+        "."
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "tests312",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "pytest",
+        "--cov=self_improving_trading_agent",
+        "--cov-report=json:.local/fintech-coverage312.json",
+        "--cov-fail-under=90"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "smoke",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "python",
+        "scripts/smoke.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "benchmark",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "python",
+        "scripts/benchmark.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "acceptance",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "python",
+        "scripts/acceptance_drills.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "build",
+      "command": [
+        "uv",
+        "build"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "export",
+      "command": [
+        "uv",
+        "export",
+        "--locked",
+        "--format",
+        "requirements.txt",
+        "--all-groups",
+        "--no-emit-project",
+        "--output-file",
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.local/fintech-20261206/requirements.txt"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "audit",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "pip-audit",
+        "--disable-pip",
+        "--require-hashes",
+        "-r",
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.local/fintech-20261206/requirements.txt",
+        "--progress-spinner",
+        "off"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "sync313",
+      "command": [
+        "uv",
+        "sync",
+        "--locked",
+        "--python",
+        "3.13"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "tests313",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "pytest",
+        "--cov=self_improving_trading_agent",
+        "--cov-report=json:.local/fintech-coverage313.json",
+        "--cov-fail-under=90"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "source_files": {
+    "src/self_improving_trading_agent/__init__.py": "d311c67e35c18c64fda0d610a7abc4d559d1129560985df0eb2832556b7ece50",
+    "src/self_improving_trading_agent/adapters.py": "e027d8d97b4ec38822a4fb82839f38ac5530524e088934c828ee0c2b161b5fa1",
+    "src/self_improving_trading_agent/api.py": "85d939b6d1be40b83e7af9d957aa9f9f409e10f841c04b1027eda7ed15b7d139",
+    "src/self_improving_trading_agent/artifacts.py": "bd90fd7fb07d18a374904e011f4ae9b27d318703cce65699f01b583b772fcc38",
+    "src/self_improving_trading_agent/cli.py": "9cf9842b1a9849ef093a9387c4cce406d8268c47d9d16e312acd3a979fd15300",
+    "src/self_improving_trading_agent/cv.py": "513a0e645531ca4e5db31f9c0a47adb20530a00ff8af80599a0b93de37738246",
+    "src/self_improving_trading_agent/dashboard.py": "e73e1348338a206b12d3d6c1c0b145fb588d42c81197cf9dcb0f9e3de754938a",
+    "src/self_improving_trading_agent/data.py": "253a98da1702b0ca388bc809ba4e99a407f086e5db5b9a6f3982fa23f9dad351",
+    "src/self_improving_trading_agent/loop.py": "ccac2672a975f93f898770facadc69977755a9fd2afc4b687c4becd3744f46cc",
+    "src/self_improving_trading_agent/paper.py": "5590551eff1d24df2a1ea69af835b9cb8bdffe88412533c3a130159c35f532c1",
+    "src/self_improving_trading_agent/portfolio.py": "b57d6a2518c83ffa09a340079dd67fa1139fca4407b63b0a366ad2ada076f0a0",
+    "src/self_improving_trading_agent/security.py": "c6c6c8513107dfa2be87eb4d24c1071f378806cdec65f37e1982548f59cda5f1",
+    "src/self_improving_trading_agent/simulator.py": "e95c3076d0b2bd4a0648970c07809e1409ad6dcfdfcfbe13bcb50ff6afe6ce32",
+    "tests/test_advanced.py": "216826e29d89b79d40d07a85a4d6a78db20e32226843cb4f69733f785d3e6d51",
+    "tests/test_agent.py": "773e58898bc710d4c45f59964e40fd1da0acd68fe6cb5468c9fba2e5efc3cd77",
+    "tests/test_fintech_boundaries.py": "15807f84c2a9de9b462174c9975613b63af2f00a2768b27a020327b422a63df0",
+    "tests/test_institutional.py": "db6fea88ee48b1afc5470005a1b4ec635869d516bb6aa0604e25d4d8a1287b8a",
+    "tests/test_reference_bundle.py": "0b7601e7b49ad9857da03c97be5fec6d9e8445809f9c6a08b19bb2456f556af8",
+    "tests/test_regressions.py": "d2003a879d2ed561f53a973535f550ec1ad9d0022e2413853fc4907cd9840ea0",
+    "tests/test_restore_regressions.py": "f5a2fb4ef71e054229cb72f587d19fb1205010909dfac5630bcfe3d303059be2",
+    "tests/test_review_regressions.py": "b127e6606d96cc59e4d5cfd8c5007fa6d928002c95c1b4796a4189cd322a0c69",
+    "tests/test_ui_and_api.py": "f54cb1b50384a29705b4fe61524c833115634ed526fa6dd134da66fca763489c",
+    "scripts/acceptance_drills.py": "375f54957620f6cd22cb27b2c10cc3a95e56cd91354de772dcc9fb0ab0140171",
+    "scripts/benchmark.py": "8564ff157bf006df60e237cc113a0d208d8732fecdd9164a0122f1313daeaa2f",
+    "scripts/retrain_reference.py": "cb1044c85bcef1cf39e50daba368cf68fc48f94eb778204970a470d10f7493bb",
+    "scripts/smoke.py": "5c3457cc5ffa23cec71383f037107a46e236b617fda0905262a6c860b5c89af7",
+    ".github/workflows/ci.yml": "f6b3648e19f0177f225716c3a8f8cd7da8bb5ea26ce903cc7611c0c523d7ba6e",
+    "pyproject.toml": "1c5967bfd006c8e70c188fc540b6be40c8ca6be667ffe983b6c9614193d7c716",
+    "uv.lock": "888fc542b80e008b5bb5d60da21b8f5874acb6864dc2582cfc2a410d5c52d6e3"
+  },
+  "source_tree_sha256": "8e2cadecfe9aceeaf04092601e4a939bc21f6ab7a3dfd0274f55fd43bcfca11f"
+}

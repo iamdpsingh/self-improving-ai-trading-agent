@@ -1,0 +1,225 @@
+FFFFF..........FFFFFFFF                                                  [100%]
+=================================== FAILURES ===================================
+____________ test_market_boundary_never_admits_nonfinite[inf-open] _____________
+
+field = 'open', value = inf
+
+    @pytest.mark.parametrize('field',['open','high','low','close','volume'])
+    @pytest.mark.parametrize('value',[float('inf'),float('-inf'),float('nan')])
+    def test_market_boundary_never_admits_nonfinite(field,value):
+        raw=dict(timestamp='2026-01-01T00:00:00Z',available_at='2026-01-01T00:00:00Z',open=100.,high=100.,low=100.,close=100.,volume=100.)
+        if value==float('inf') and field in {'open','close','low'}:
+            raw.update(open=value,high=value,low=value,close=value)
+        raw[field]=value
+>       with pytest.raises(ValidationError):MarketBar.model_validate(raw)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+tests/test_fintech_boundaries.py:21: Failed
+____________ test_market_boundary_never_admits_nonfinite[inf-high] _____________
+
+field = 'high', value = inf
+
+    @pytest.mark.parametrize('field',['open','high','low','close','volume'])
+    @pytest.mark.parametrize('value',[float('inf'),float('-inf'),float('nan')])
+    def test_market_boundary_never_admits_nonfinite(field,value):
+        raw=dict(timestamp='2026-01-01T00:00:00Z',available_at='2026-01-01T00:00:00Z',open=100.,high=100.,low=100.,close=100.,volume=100.)
+        if value==float('inf') and field in {'open','close','low'}:
+            raw.update(open=value,high=value,low=value,close=value)
+        raw[field]=value
+>       with pytest.raises(ValidationError):MarketBar.model_validate(raw)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+tests/test_fintech_boundaries.py:21: Failed
+_____________ test_market_boundary_never_admits_nonfinite[inf-low] _____________
+
+field = 'low', value = inf
+
+    @pytest.mark.parametrize('field',['open','high','low','close','volume'])
+    @pytest.mark.parametrize('value',[float('inf'),float('-inf'),float('nan')])
+    def test_market_boundary_never_admits_nonfinite(field,value):
+        raw=dict(timestamp='2026-01-01T00:00:00Z',available_at='2026-01-01T00:00:00Z',open=100.,high=100.,low=100.,close=100.,volume=100.)
+        if value==float('inf') and field in {'open','close','low'}:
+            raw.update(open=value,high=value,low=value,close=value)
+        raw[field]=value
+>       with pytest.raises(ValidationError):MarketBar.model_validate(raw)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+tests/test_fintech_boundaries.py:21: Failed
+____________ test_market_boundary_never_admits_nonfinite[inf-close] ____________
+
+field = 'close', value = inf
+
+    @pytest.mark.parametrize('field',['open','high','low','close','volume'])
+    @pytest.mark.parametrize('value',[float('inf'),float('-inf'),float('nan')])
+    def test_market_boundary_never_admits_nonfinite(field,value):
+        raw=dict(timestamp='2026-01-01T00:00:00Z',available_at='2026-01-01T00:00:00Z',open=100.,high=100.,low=100.,close=100.,volume=100.)
+        if value==float('inf') and field in {'open','close','low'}:
+            raw.update(open=value,high=value,low=value,close=value)
+        raw[field]=value
+>       with pytest.raises(ValidationError):MarketBar.model_validate(raw)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+tests/test_fintech_boundaries.py:21: Failed
+___________ test_market_boundary_never_admits_nonfinite[inf-volume] ____________
+
+field = 'volume', value = inf
+
+    @pytest.mark.parametrize('field',['open','high','low','close','volume'])
+    @pytest.mark.parametrize('value',[float('inf'),float('-inf'),float('nan')])
+    def test_market_boundary_never_admits_nonfinite(field,value):
+        raw=dict(timestamp='2026-01-01T00:00:00Z',available_at='2026-01-01T00:00:00Z',open=100.,high=100.,low=100.,close=100.,volume=100.)
+        if value==float('inf') and field in {'open','close','low'}:
+            raw.update(open=value,high=value,low=value,close=value)
+        raw[field]=value
+>       with pytest.raises(ValidationError):MarketBar.model_validate(raw)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+tests/test_fintech_boundaries.py:21: Failed
+_____________ test_predict_schema_rejects_nonfinite_features[inf] ______________
+
+value = inf
+
+    @pytest.mark.parametrize('value',[float('inf'),float('-inf'),float('nan')])
+    def test_predict_schema_rejects_nonfinite_features(value):
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+tests/test_fintech_boundaries.py:26: Failed
+_____________ test_predict_schema_rejects_nonfinite_features[-inf] _____________
+
+value = -inf
+
+    @pytest.mark.parametrize('value',[float('inf'),float('-inf'),float('nan')])
+    def test_predict_schema_rejects_nonfinite_features(value):
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+tests/test_fintech_boundaries.py:26: Failed
+_____________ test_predict_schema_rejects_nonfinite_features[nan] ______________
+
+value = nan
+
+    @pytest.mark.parametrize('value',[float('inf'),float('-inf'),float('nan')])
+    def test_predict_schema_rejects_nonfinite_features(value):
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValidationError
+
+tests/test_fintech_boundaries.py:26: Failed
+______ test_invalid_prediction_body_is_redacted_not_serialization_failure ______
+
+tmp_path = PosixPath('/private/var/folders/z2/zm_qxq755v9c4wz2d6n3xpnw0000gn/T/pytest-of-dhruvpratapsingh/pytest-1932/test_invalid_prediction_body_i0')
+
+    def test_invalid_prediction_body_is_redacted_not_serialization_failure(tmp_path):
+        root=tmp_path/'agent';tokens=AuthStore(root).initialize()
+        with TestClient(create_app(str(root)),raise_server_exceptions=False) as client:
+            response=client.post('/v1/predict',headers={'Authorization':'Bearer '+tokens['viewer'],'Content-Type':'application/json'},content='{"model_id":"PRIVATE-MODEL-NAME","version":1,"rows":[[Infinity]]}')
+>       assert response.status_code==422
+E       assert 400 == 422
+E        +  where 400 = <Response [400 Bad Request]>.status_code
+
+tests/test_fintech_boundaries.py:34: AssertionError
+_______ test_total_request_byte_budget_before_domain_execution[headers0] _______
+
+tmp_path = PosixPath('/private/var/folders/z2/zm_qxq755v9c4wz2d6n3xpnw0000gn/T/pytest-of-dhruvpratapsingh/pytest-1932/test_total_request_byte_budget0')
+headers = {}
+
+    @pytest.mark.parametrize('headers',[{}, {'Content-Length':'3000000'}])
+    def test_total_request_byte_budget_before_domain_execution(tmp_path,headers):
+        root=tmp_path/'agent';tokens=AuthStore(root).initialize()
+        with TestClient(create_app(str(root)),raise_server_exceptions=False) as client:
+            auth={'Authorization':'Bearer '+tokens['admin'],'Content-Type':'application/json',**headers}
+            payload=json.dumps({'private':'x'*2_000_001}).encode()
+            # Generator produces a real request without a Content-Length header.
+            response=client.post('/v1/loop/run',headers=auth,content=iter([payload[:1000000],payload[1000000:]]))
+>       assert response.status_code==413
+E       assert 400 == 413
+E        +  where 400 = <Response [400 Bad Request]>.status_code
+
+tests/test_fintech_boundaries.py:46: AssertionError
+_______ test_total_request_byte_budget_before_domain_execution[headers1] _______
+
+tmp_path = PosixPath('/private/var/folders/z2/zm_qxq755v9c4wz2d6n3xpnw0000gn/T/pytest-of-dhruvpratapsingh/pytest-1932/test_total_request_byte_budget1')
+headers = {'Content-Length': '3000000'}
+
+    @pytest.mark.parametrize('headers',[{}, {'Content-Length':'3000000'}])
+    def test_total_request_byte_budget_before_domain_execution(tmp_path,headers):
+        root=tmp_path/'agent';tokens=AuthStore(root).initialize()
+        with TestClient(create_app(str(root)),raise_server_exceptions=False) as client:
+            auth={'Authorization':'Bearer '+tokens['admin'],'Content-Type':'application/json',**headers}
+            payload=json.dumps({'private':'x'*2_000_001}).encode()
+            # Generator produces a real request without a Content-Length header.
+            response=client.post('/v1/loop/run',headers=auth,content=iter([payload[:1000000],payload[1000000:]]))
+>       assert response.status_code==413
+E       assert 400 == 413
+E        +  where 400 = <Response [400 Bad Request]>.status_code
+
+tests/test_fintech_boundaries.py:46: AssertionError
+___ test_private_financial_api_success_and_denial_are_never_cacheable[True] ____
+
+tmp_path = PosixPath('/private/var/folders/z2/zm_qxq755v9c4wz2d6n3xpnw0000gn/T/pytest-of-dhruvpratapsingh/pytest-1932/test_private_financial_api_suc0')
+authenticated = True
+
+    @pytest.mark.parametrize('authenticated',[True,False])
+    def test_private_financial_api_success_and_denial_are_never_cacheable(tmp_path,authenticated):
+        root=tmp_path/'agent';tokens=AuthStore(root).initialize()
+        with TestClient(create_app(str(root))) as client:
+            response=client.get('/v1/models',headers={'Authorization':'Bearer '+tokens['viewer']} if authenticated else {})
+        assert response.status_code==(200 if authenticated else 401)
+>       assert response.headers.get('cache-control')=='private, no-store'
+E       AssertionError: assert None == 'private, no-store'
+E        +  where None = get('cache-control')
+E        +    where get = Headers({'content-length': '38', 'content-type': 'application/json'}).get
+E        +      where Headers({'content-length': '38', 'content-type': 'application/json'}) = <Response [200 OK]>.headers
+
+tests/test_fintech_boundaries.py:56: AssertionError
+___ test_private_financial_api_success_and_denial_are_never_cacheable[False] ___
+
+tmp_path = PosixPath('/private/var/folders/z2/zm_qxq755v9c4wz2d6n3xpnw0000gn/T/pytest-of-dhruvpratapsingh/pytest-1932/test_private_financial_api_suc1')
+authenticated = False
+
+    @pytest.mark.parametrize('authenticated',[True,False])
+    def test_private_financial_api_success_and_denial_are_never_cacheable(tmp_path,authenticated):
+        root=tmp_path/'agent';tokens=AuthStore(root).initialize()
+        with TestClient(create_app(str(root))) as client:
+            response=client.get('/v1/models',headers={'Authorization':'Bearer '+tokens['viewer']} if authenticated else {})
+        assert response.status_code==(200 if authenticated else 401)
+>       assert response.headers.get('cache-control')=='private, no-store'
+E       AssertionError: assert None == 'private, no-store'
+E        +  where None = get('cache-control')
+E        +    where get = Headers({'www-authenticate': 'Bearer', 'content-length': '34', 'content-type': 'application/json'}).get
+E        +      where Headers({'www-authenticate': 'Bearer', 'content-length': '34', 'content-type': 'application/json'}) = <Response [401 Unauthorized]>.headers
+
+tests/test_fintech_boundaries.py:56: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_fintech_boundaries.py::test_market_boundary_never_admits_nonfinite[inf-open]
+FAILED tests/test_fintech_boundaries.py::test_market_boundary_never_admits_nonfinite[inf-high]
+FAILED tests/test_fintech_boundaries.py::test_market_boundary_never_admits_nonfinite[inf-low]
+FAILED tests/test_fintech_boundaries.py::test_market_boundary_never_admits_nonfinite[inf-close]
+FAILED tests/test_fintech_boundaries.py::test_market_boundary_never_admits_nonfinite[inf-volume]
+FAILED tests/test_fintech_boundaries.py::test_predict_schema_rejects_nonfinite_features[inf]
+FAILED tests/test_fintech_boundaries.py::test_predict_schema_rejects_nonfinite_features[-inf]
+FAILED tests/test_fintech_boundaries.py::test_predict_schema_rejects_nonfinite_features[nan]
+FAILED tests/test_fintech_boundaries.py::test_invalid_prediction_body_is_redacted_not_serialization_failure
+FAILED tests/test_fintech_boundaries.py::test_total_request_byte_budget_before_domain_execution[headers0]
+FAILED tests/test_fintech_boundaries.py::test_total_request_byte_budget_before_domain_execution[headers1]
+FAILED tests/test_fintech_boundaries.py::test_private_financial_api_success_and_denial_are_never_cacheable[True]
+FAILED tests/test_fintech_boundaries.py::test_private_financial_api_success_and_denial_are_never_cacheable[False]
+13 failed, 10 passed, 2 warnings in 1.26s

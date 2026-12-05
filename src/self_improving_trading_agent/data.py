@@ -27,7 +27,7 @@ FEATURE_NAMES_V2 = [
 class MarketBar(BaseModel):
     """Single OHLCV bar with explicit event and availability timestamps."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     timestamp: str = Field(min_length=10, max_length=64)
     available_at: str = Field(min_length=10, max_length=64)
     open: float = Field(gt=0.0)
@@ -160,7 +160,7 @@ def compute_feature_matrix(bars: list, *, feature_version: str = "v1") -> np.nda
 class CausalMarketDataset(BaseModel):
     """Validated chronological market dataset with train/validation/untouched-holdout splits."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     symbol: str = Field(min_length=1, max_length=32)
     bars: list[MarketBar] = Field(min_length=90, max_length=20_000)
     train_ratio: float = Field(default=0.55, gt=0.2, lt=0.8)
