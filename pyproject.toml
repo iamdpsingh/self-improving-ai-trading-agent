@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "self-improving-ai-trading-agent"
-version = "0.2.0"
+version = "0.3.0"
 description = "Component 81: Standalone Self-Improving AI Trading Agent with causal evaluation, independent risk controls, and versioned rollback"
 readme = "README.md"
 requires-python = ">=3.12"

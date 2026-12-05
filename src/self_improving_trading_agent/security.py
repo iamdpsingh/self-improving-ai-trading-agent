@@ -13,7 +13,7 @@ from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA = """
+V1_SCHEMA = """
 CREATE TABLE models(
     model_id TEXT NOT NULL,
     version INTEGER NOT NULL,
@@ -59,9 +59,109 @@ CREATE TABLE audit_events(
 );
 """
 
+V2_TABLES_SCHEMA = """
+CREATE TABLE hypotheses(
+    hypothesis_id TEXT PRIMARY KEY,
+    experiment_id TEXT NOT NULL,
+    round_num INTEGER NOT NULL,
+    parent_experiment_id TEXT,
+    model_id TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    params_json TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE paper_sessions(
+    session_id TEXT PRIMARY KEY,
+    model_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    state_json TEXT NOT NULL,
+    last_bar_ts TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE paper_orders(
+    order_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    bar_ts TEXT NOT NULL,
+    signal REAL NOT NULL,
+    target_pos REAL NOT NULL,
+    filled_pos REAL NOT NULL,
+    fill_cost REAL NOT NULL,
+    step_pnl REAL NOT NULL,
+    equity REAL NOT NULL,
+    drawdown REAL NOT NULL,
+    risk_event TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE(session_id, bar_ts)
+);
+CREATE TABLE telemetry_events(
+    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_time TEXT NOT NULL,
+    endpoint TEXT NOT NULL,
+    latency_ms REAL NOT NULL,
+    status_code INTEGER NOT NULL,
+    detail_json TEXT NOT NULL
+);
+"""
+
+SCHEMA = V1_SCHEMA + V2_TABLES_SCHEMA
+
+_IDENTIFIER_RE = re.compile(r"[A-Za-z0-9_.:-]+")
+_DANGEROUS_TEXT_RE = re.compile(
+    r"(?:<\s*/?\s*(?:script|iframe|svg)\b"
+    r"|javascript\s*:"
+    r"|vbscript\s*:"
+    r"|data\s*:\s*text/html"
+    r"|\bon(?:error|load|click|mouseover|focus)\s*="
+    r"|ignore\s+(?:all\s+)?previous\s+instructions"
+    r"|disregard\s+(?:all\s+)?previous\s+instructions"
+    r"|\bsystem\s*:"
+    r"|\bassistant\s*:"
+    r"|<\|im_start\|>"
+    r"|<\|im_end\|>"
+    r"|<\|system\|>)",
+    re.IGNORECASE,
+)
+
 
 class AgentError(ValueError):
     """Domain error with redacted messaging."""
+
+
+def sanitize_identifier(value: str, *, field: str = "id", max_len: int = 64) -> str:
+    """Validate an identifier allowing [A-Za-z0-9_.:-] without path traversal or control chars."""
+    if not isinstance(value, str):
+        raise AgentError(f"Invalid {field}: string required")
+    if not value or len(value) > max_len:
+        raise AgentError(f"Invalid {field}: length must be between 1 and {max_len}")
+    if value == "." or ".." in value:
+        raise AgentError(f"Invalid {field}: path traversal sequence rejected")
+    if _IDENTIFIER_RE.fullmatch(value) is None:
+        raise AgentError(f"Invalid {field}: disallowed characters")
+    return value
+
+
+def sanitize_text(value: str, *, max_len: int = 512) -> str:
+    """Validate operator text rejecting control chars, scripts, and prompt-injection payloads."""
+    if not isinstance(value, str):
+        raise AgentError("Invalid text: string required")
+    if len(value) > max_len:
+        raise AgentError(f"Text exceeds maximum length of {max_len}")
+    if "\x00" in value or any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise AgentError("Control characters are not allowed in text")
+    normalized = re.sub(r"\s+", " ", value)
+    if _DANGEROUS_TEXT_RE.search(normalized):
+        raise AgentError("Disallowed script or prompt-injection content detected")
+    return value
+
+
+def _percentile(sorted_vals: list[float], pct: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    idx = min(len(sorted_vals) - 1, max(0, round((pct / 100.0) * (len(sorted_vals) - 1))))
+    return round(float(sorted_vals[idx]), 3)
 
 
 def canonical_json(value) -> str:
@@ -114,9 +214,38 @@ class AgentDatabase:
         with closing(sqlite3.connect(self.db_path)) as db:
             if fresh:
                 db.executescript(SCHEMA)
-                db.execute("PRAGMA user_version=1")
+                db.execute("PRAGMA user_version=2")
                 db.commit()
-            if db.execute("PRAGMA user_version").fetchone()[0] != 1:
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version == 1:
+                existing_tables = {
+                    row[0]
+                    for row in db.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    ).fetchall()
+                }
+                v1_required = {
+                    "models",
+                    "deployments",
+                    "claimed_holdouts",
+                    "experiments",
+                    "audit_events",
+                }
+                if not v1_required.issubset(existing_tables):
+                    raise AgentError("Corrupt v1 database missing required tables")
+                v2_tables = {
+                    "hypotheses",
+                    "paper_sessions",
+                    "paper_orders",
+                    "telemetry_events",
+                }
+                if v2_tables & existing_tables:
+                    raise AgentError("Partial v2 schema conflict during migration")
+                db.executescript(V2_TABLES_SCHEMA)
+                db.execute("PRAGMA user_version=2")
+                db.commit()
+                version = 2
+            if version != 2:
                 raise AgentError("Incompatible database schema version")
 
     @contextmanager
@@ -145,6 +274,74 @@ class AgentDatabase:
             "INSERT INTO audit_events(event_time, actor, action, detail_json, prev_hmac, event_hmac) VALUES (?,?,?,?,?,?)",
             (ts, actor, action, detail_str, prev, mac),
         )
+
+    def record_telemetry(
+        self,
+        endpoint: str,
+        latency_ms: float,
+        status_code: int,
+        detail: dict | None = None,
+    ) -> None:
+        """Persist an API or system telemetry timing event."""
+        safe_endpoint = "".join(ch for ch in redact_secrets(str(endpoint)) if 32 <= ord(ch) < 127)[
+            :128
+        ]
+        lat = float(latency_ms)
+        if not (lat >= 0.0):
+            lat = 0.0
+        with self.transaction() as db:
+            db.execute(
+                "INSERT INTO telemetry_events(event_time, endpoint, latency_ms, status_code, detail_json) "
+                "VALUES (?,?,?,?,?)",
+                (now_utc(), safe_endpoint, lat, int(status_code), canonical_json(detail or {})),
+            )
+
+    def get_telemetry_summary(self) -> dict:
+        """Return aggregated latency quantiles, error counts, and recent telemetry events."""
+        with self.transaction() as db:
+            rows = db.execute(
+                "SELECT event_time, endpoint, latency_ms, status_code, detail_json "
+                "FROM telemetry_events ORDER BY event_id DESC"
+            ).fetchall()
+        latencies = sorted(float(r["latency_ms"]) for r in rows)
+        total = len(rows)
+        errors = sum(1 for r in rows if int(r["status_code"]) >= 400)
+        ep_latencies: dict[str, list[float]] = {}
+        ep_errors: dict[str, int] = {}
+        for r in rows:
+            ep = r["endpoint"]
+            ep_latencies.setdefault(ep, []).append(float(r["latency_ms"]))
+            if int(r["status_code"]) >= 400:
+                ep_errors[ep] = ep_errors.get(ep, 0) + 1
+        by_endpoint = {}
+        for ep, vals in ep_latencies.items():
+            svals = sorted(vals)
+            by_endpoint[ep] = {
+                "count": len(svals),
+                "error_count": ep_errors.get(ep, 0),
+                "p50_latency_ms": _percentile(svals, 50.0),
+                "p95_latency_ms": _percentile(svals, 95.0),
+                "avg_latency_ms": round(sum(svals) / len(svals), 3),
+            }
+        return {
+            "total_requests": total,
+            "error_count": errors,
+            "p50_latency_ms": _percentile(latencies, 50.0),
+            "p95_latency_ms": _percentile(latencies, 95.0),
+            "avg_latency_ms": round(sum(latencies) / total, 3) if total else 0.0,
+            "max_latency_ms": round(latencies[-1], 3) if latencies else 0.0,
+            "by_endpoint": by_endpoint,
+            "recent_events": [
+                {
+                    "event_time": r["event_time"],
+                    "endpoint": r["endpoint"],
+                    "latency_ms": round(float(r["latency_ms"]), 3),
+                    "status_code": int(r["status_code"]),
+                    "detail": json.loads(r["detail_json"]),
+                }
+                for r in rows[:20]
+            ],
+        }
 
     def backup(self, dest_dir: str | Path) -> dict:
         dest = Path(dest_dir)
@@ -189,7 +386,7 @@ class AgentDatabase:
                         raise AgentError("Backup database integrity failure")
                     if dst.execute("PRAGMA foreign_key_check").fetchall():
                         raise AgentError("Backup foreign-key integrity failure")
-                    if dst.execute("PRAGMA user_version").fetchone()[0] != 1:
+                    if dst.execute("PRAGMA user_version").fetchone()[0] != 2:
                         raise AgentError("Incompatible backup schema version")
                     schema_query = (
                         "SELECT type, name, tbl_name, sql FROM sqlite_master "
