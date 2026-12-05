@@ -26,3 +26,7 @@ uv run python scripts/benchmark.py
 Owned and maintained by **Dhruv Pratap Singh**. [GitHub](https://github.com/iamdpsingh) · [LinkedIn](https://in.linkedin.com/in/dhruvpratapsingh30) · [Portfolio](https://iamdpsingh.vercel.app/).
 
 [MIT License](LICENSE).
+
+## Complete reference predictors
+
+The [2026-12-05 retraining bundle](examples/retrained-reference-2026-12-05/README.md) contains fresh, complete Ridge, GBM and MLP reference artifacts with fresh-process reload checks and explicit synthetic-data provenance. Ridge passed the unchanged acceptance gates; no model was activated. Reproduce with `scripts/retrain_reference.py` using fresh output/state paths. This is not migration of a private legacy dataset; none was found in the workspace.

@@ -1,0 +1,1 @@
+{"actor":"reference-retrain","experiment_id":"reference-retrain-2026-12-05","max_stress_drawdown":0.25,"min_dsr":0.8,"min_holdout_sharpe":0.0,"min_sharpe_improvement":0.1,"risk_limits":{"cost_bps":2.0,"impact_bps":1.0,"max_daily_turnover":2.0,"max_drawdown":0.2,"max_leverage":1.0},"seed":20261205}
