@@ -1505,6 +1505,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "scikit-learn" },
     { name = "scipy" },
+    { name = "starlette" },
     { name = "torch" },
     { name = "uvicorn" },
 ]
@@ -1525,6 +1526,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.12,<3" },
     { name = "scikit-learn", specifier = ">=1.6,<2" },
     { name = "scipy", specifier = ">=1.15,<2" },
+    { name = "starlette", specifier = ">=1.6,<2" },
     { name = "torch", specifier = ">=2.5,<3" },
     { name = "uvicorn", specifier = ">=0.34,<1" },
 ]

@@ -7,6 +7,7 @@ import json
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 
 import numpy as np
 import pytest
@@ -785,7 +786,7 @@ def test_security_v1_to_v2_migration_sanitization_and_telemetry(tmp_path):
     v1_root = tmp_path / "v1_mig"
     v1_root.mkdir(mode=0o700)
     db_file = v1_root / "agent.db"
-    with sqlite3.connect(db_file) as conn:
+    with closing(sqlite3.connect(db_file)) as conn, conn:
         conn.executescript(V1_SCHEMA)
         conn.execute("PRAGMA user_version=1")
         conn.commit()
@@ -817,7 +818,7 @@ def test_security_v1_to_v2_migration_sanitization_and_telemetry(tmp_path):
     # Corrupt v1 migration & incompatible schema version
     bad_v1 = tmp_path / "bad_v1"
     bad_v1.mkdir(mode=0o700)
-    with sqlite3.connect(bad_v1 / "agent.db") as conn:
+    with closing(sqlite3.connect(bad_v1 / "agent.db")) as conn, conn:
         conn.execute("CREATE TABLE only_one(x INT)")
         conn.execute("PRAGMA user_version=1")
     (bad_v1 / "agent.db").chmod(0o600)
@@ -826,7 +827,7 @@ def test_security_v1_to_v2_migration_sanitization_and_telemetry(tmp_path):
 
     bad_ver = tmp_path / "bad_ver"
     bad_ver.mkdir(mode=0o700)
-    with sqlite3.connect(bad_ver / "agent.db") as conn:
+    with closing(sqlite3.connect(bad_ver / "agent.db")) as conn, conn:
         conn.execute("PRAGMA user_version=99")
     (bad_ver / "agent.db").chmod(0o600)
     with pytest.raises(AgentError, match="Incompatible"):
@@ -864,7 +865,7 @@ def test_security_v1_to_v2_migration_sanitization_and_telemetry(tmp_path):
         auth.authenticate("Bearer " + "y" * 40, "read")
     assert auth.authenticate(f"Bearer {tokens['viewer']}", "read") == "viewer"
 
-    with sqlite3.connect(db.db_path) as conn:
+    with closing(sqlite3.connect(db.db_path)) as conn, conn:
         conn.execute("UPDATE audit_events SET prev_hmac='tampered'")
     assert verify_audit_chain(db)["valid"] is False
 

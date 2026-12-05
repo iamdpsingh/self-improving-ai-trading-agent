@@ -7,6 +7,7 @@ import json
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 
 import numpy as np
 import pytest
@@ -227,7 +228,7 @@ def test_local_pit_historical_adapters_and_safety(tmp_path):
 
     # 3. SQLite read-only adapter
     sq_path = tmp_path / "hist.sqlite"
-    with sqlite3.connect(sq_path) as conn:
+    with closing(sqlite3.connect(sq_path)) as conn, conn:
         conn.execute(
             "CREATE TABLE market_bars (symbol TEXT, timestamp TEXT, available_at TEXT, open REAL, high REAL, low REAL, close REAL, volume REAL)"
         )

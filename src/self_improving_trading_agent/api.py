@@ -10,9 +10,11 @@ from typing import Literal
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sklearn.linear_model import ElasticNet, Ridge
+from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
 from .adapters import CSVBarAdapter, JSONBarAdapter, SQLiteBarAdapter
 from .cv import combinatorial_purged_cv
@@ -36,26 +38,26 @@ logger = logging.getLogger(__name__)
 
 
 class PromoteRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     model_id: str
     version: int = Field(ge=1)
     reason: str = "manual_promotion"
 
 
 class RollbackRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     reason: str = "operator_rollback"
 
 
 class PredictRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     model_id: str
     version: int = Field(ge=1)
     rows: list[list[float]] = Field(min_length=1, max_length=20_000)
 
 
 class PaperSessionCreateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     session_id: str | None = None
     model_id: str
     version: int = Field(ge=1)
@@ -66,12 +68,12 @@ class PaperSessionCreateRequest(BaseModel):
 
 
 class PaperStepRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     bars: list[dict] = Field(min_length=1, max_length=20_000)
 
 
 class PortfolioEvaluateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     universe_bars: dict[str, list[dict]] = Field(min_length=2, max_length=50)
     signals_by_symbol: dict[str, list[float]] = Field(min_length=2, max_length=50)
     lookback: int = Field(default=40, ge=5, le=252)
@@ -86,7 +88,7 @@ class PortfolioEvaluateRequest(BaseModel):
 
 
 class CPCVRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     dataset: dict
     n_splits: int = Field(default=6, ge=3, le=12)
     n_test_groups: int = Field(default=2, ge=1, le=6)
@@ -98,7 +100,7 @@ class CPCVRequest(BaseModel):
 
 
 class WalkForwardRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     dataset: dict
     config: dict = Field(default_factory=lambda: {"experiment_id": "walk-forward"})
     train_window: int = Field(default=80, ge=20, le=5000)
@@ -108,7 +110,7 @@ class WalkForwardRequest(BaseModel):
 
 
 class AdapterLoadRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     adapter: Literal["csv", "json", "sqlite"]
     path: str = Field(min_length=1, max_length=512)
     symbol: str | None = None
@@ -229,6 +231,7 @@ def create_app(
         data_root.mkdir(parents=True, mode=0o700, exist_ok=True)
     paper = PaperTradingManager(db, engine)
     app = FastAPI(title="Self-Improving AI Trading Agent", version="0.3.0")
+    app.add_middleware(RequestBodyLimitMiddleware, max_body_size=2_000_000)
 
     def require(request: Request, perm: str) -> str:
         header = request.headers.get("authorization", "")
@@ -247,6 +250,8 @@ def create_app(
         t0 = time.perf_counter()
         response = await call_next(request)
         if request.url.path.startswith("/v1/"):
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers["X-Content-Type-Options"] = "nosniff"
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             try:
                 db.record_telemetry(
@@ -258,6 +263,13 @@ def create_app(
             except (AgentError, sqlite3.Error) as exc:
                 logger.debug("Telemetry write skipped: %s", exc)
         return response
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_schema_error(request: Request, exc: RequestValidationError):
+        # Do not echo private payloads or nonfinite values that cannot serialize as JSON.
+        return JSONResponse(
+            {"detail": "Invalid request data; check schema and finite values"}, status_code=422
+        )
 
     @app.exception_handler(AgentError)
     async def handle_agent_error(request: Request, exc: AgentError):
