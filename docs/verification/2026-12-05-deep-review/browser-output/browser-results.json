@@ -1,0 +1,581 @@
+{
+  "views": [
+    {
+      "label": "desktop",
+      "width": 1440,
+      "height": 1000,
+      "role": "admin",
+      "httpStatus": 200,
+      "unauthModelsHttp": 401,
+      "viewerDirectRollbackHttp": 403,
+      "headers": {
+        "cache-control": "no-store",
+        "content-length": "106841",
+        "content-type": "text/html; charset=utf-8",
+        "date": "Sat, 05 Dec 2026 08:07:37 GMT",
+        "referrer-policy": "no-referrer",
+        "server": "uvicorn",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY"
+      },
+      "xssExecuted": false,
+      "injectedElements": 0,
+      "viewportOverflow": false,
+      "rollbackButtonDisabled": false,
+      "axeViolations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+          "nodes": [
+            {
+              "target": [
+                ".grid-4 > .kpi-card:nth-child(1) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".grid-4 > .kpi-card:nth-child(2) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".grid-4 > .kpi-card:nth-child(3) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".grid-4 > .kpi-card:nth-child(4) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-5 > .kpi-card:nth-child(1) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-5 > .kpi-card:nth-child(2) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-5 > .kpi-card:nth-child(3) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-5 > .kpi-card:nth-child(4) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-5 > .kpi-card:nth-child(5) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#sharpe-chart-container > .empty-row"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#hypotheses-tbody > tr > .empty-row[colspan=\"5\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "td[colspan=\"9\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".mini-stat:nth-child(1) > .k"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#rg-status"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: bold). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".mini-stat:nth-child(2) > .k"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".mini-stat:nth-child(3) > .k"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".mini-stat:nth-child(4) > .k"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#equity-chart-meta"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#equity-chart-container > .empty-row"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#dd-chart-meta"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#drawdown-chart-container > .empty-row"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "td[colspan=\"10\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-5 > .kpi-card:nth-child(1) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-5 > .kpi-card:nth-child(2) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-5 > .kpi-card:nth-child(3) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-5 > .kpi-card:nth-child(4) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-5 > .kpi-card:nth-child(5) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#telemetry-endpoints-tbody > tr > .empty-row[colspan=\"5\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .grid-5 > .kpi-card:nth-child(1) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .grid-5 > .kpi-card:nth-child(2) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .grid-5 > .kpi-card:nth-child(3) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .grid-5 > .kpi-card:nth-child(4) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .grid-5 > .kpi-card:nth-child(5) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#portfolio-weights-chart-container > .empty-row"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#portfolio-equity-meta"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#portfolio-equity-chart-container > .empty-row"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "td[colspan=\"3\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            }
+          ]
+        },
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "description": "Ensure elements that have scrollable content are accessible by keyboard in Safari",
+          "nodes": [
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-2 > .card-box:nth-child(2) > .table-wrap"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+            }
+          ]
+        }
+      ],
+      "scriptErrors": [],
+      "disconnectClearsCredential": true,
+      "modelDataStillVisibleAfterDisconnect": true
+    },
+    {
+      "label": "mobile",
+      "width": 390,
+      "height": 844,
+      "role": "viewer",
+      "httpStatus": 200,
+      "unauthModelsHttp": 401,
+      "viewerDirectRollbackHttp": 403,
+      "headers": {
+        "cache-control": "no-store",
+        "content-length": "106841",
+        "content-type": "text/html; charset=utf-8",
+        "date": "Sat, 05 Dec 2026 08:07:38 GMT",
+        "referrer-policy": "no-referrer",
+        "server": "uvicorn",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY"
+      },
+      "xssExecuted": false,
+      "injectedElements": 0,
+      "viewportOverflow": false,
+      "rollbackButtonDisabled": true,
+      "axeViolations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "description": "Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds",
+          "nodes": [
+            {
+              "target": [
+                ".grid-4 > .kpi-card:nth-child(1) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".grid-4 > .kpi-card:nth-child(2) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".grid-4 > .kpi-card:nth-child(3) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".grid-4 > .kpi-card:nth-child(4) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-5 > .kpi-card:nth-child(1) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-5 > .kpi-card:nth-child(2) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-5 > .kpi-card:nth-child(3) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-5 > .kpi-card:nth-child(4) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-5 > .kpi-card:nth-child(5) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#sharpe-chart-container > .empty-row"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#hypotheses-tbody > tr > .empty-row[colspan=\"5\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "td[colspan=\"9\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".mini-stat:nth-child(1) > .k"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#rg-status"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: bold). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".mini-stat:nth-child(2) > .k"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".mini-stat:nth-child(3) > .k"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                ".mini-stat:nth-child(4) > .k"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 7.5pt (10px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#equity-chart-meta"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#equity-chart-container > .empty-row"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#dd-chart-meta"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#drawdown-chart-container > .empty-row"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "td[colspan=\"10\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-5 > .kpi-card:nth-child(1) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-5 > .kpi-card:nth-child(2) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-5 > .kpi-card:nth-child(3) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-5 > .kpi-card:nth-child(4) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-5 > .kpi-card:nth-child(5) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#telemetry-endpoints-tbody > tr > .empty-row[colspan=\"5\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .grid-5 > .kpi-card:nth-child(1) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .grid-5 > .kpi-card:nth-child(2) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .grid-5 > .kpi-card:nth-child(3) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .grid-5 > .kpi-card:nth-child(4) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .grid-5 > .kpi-card:nth-child(5) > .kpi-label"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.55 (foreground color: #64748b, background color: #131d2c, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#portfolio-weights-chart-container > .empty-row"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#portfolio-equity-meta"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 8.3pt (11px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "#portfolio-equity-chart-container > .empty-row"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1"
+            },
+            {
+              "target": [
+                "td[colspan=\"3\"]"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 4 (foreground color: #64748b, background color: #0a1019, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+            }
+          ]
+        },
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "description": "Ensure elements that have scrollable content are accessible by keyboard in Safari",
+          "nodes": [
+            {
+              "target": [
+                "#section-governance > .panel-body > .table-wrap"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .grid-2 > .card-box > .table-wrap"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+            },
+            {
+              "target": [
+                "#section-loop > .panel-body > .table-wrap"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+            },
+            {
+              "target": [
+                "#section-paper > .panel-body > .table-wrap"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+            },
+            {
+              "target": [
+                ".card-box:nth-child(1) > .table-wrap"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+            },
+            {
+              "target": [
+                "#section-telemetry > .panel-body > .grid-2 > .card-box:nth-child(2) > .table-wrap"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+            },
+            {
+              "target": [
+                "#section-portfolio > .panel-body > .table-wrap"
+              ],
+              "failureSummary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+            }
+          ]
+        }
+      ],
+      "scriptErrors": [],
+      "disconnectClearsCredential": true,
+      "modelDataStillVisibleAfterDisconnect": true
+    }
+  ],
+  "externalRequests": []
+}

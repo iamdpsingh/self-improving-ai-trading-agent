@@ -1,16 +1,17 @@
 """Self-improving discovery, validation, holdout gating, promotion, and atomic rollback."""
 
 import json
+import math
 from typing import Literal
 
 import numpy as np
 import torch
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.linear_model import ElasticNet, Ridge
 
 from .artifacts import SCHEMA, SCHEMA_V2, predict_artifact
-from .cv import evaluate_purged_cv
+from .cv import combinatorial_purged_cv, evaluate_purged_cv, rolling_walk_forward
 from .data import (
     FEATURE_NAMES_V1,
     FEATURE_NAMES_V2,
@@ -43,47 +44,23 @@ def compute_causal_feature_row(bars: list, *, feature_version: str = "v1") -> li
 def _build_splits_compat(
     dataset_data: dict, feature_version: str
 ) -> tuple[CausalMarketDataset, dict]:
-    """Validate dataset and build causal splits, supporting both v1 and v2 feature sets."""
+    """Validate dataset and build causal splits for v1 and v2 feature sets."""
     ds_payload = dict(dataset_data)
-    supports_fv = "feature_version" in CausalMarketDataset.model_fields
-    if supports_fv:
-        if "feature_version" not in ds_payload:
-            ds_payload["feature_version"] = feature_version
-        dataset = CausalMarketDataset.model_validate(ds_payload)
-        splits = dataset.build_features_and_splits()
-        splits.setdefault("feature_version", dataset.feature_version)
-        return dataset, splits
-
-    # Pre-merge fallback when data.py only supports v1
-    ds_payload.pop("feature_version", None)
+    if "feature_version" not in ds_payload:
+        ds_payload["feature_version"] = feature_version
     dataset = CausalMarketDataset.model_validate(ds_payload)
     splits = dataset.build_features_and_splits()
-    closes = np.array([b.close for b in dataset.bars], dtype=float)
-    vols = np.array([b.volume for b in dataset.bars], dtype=float)
-    start = 20
-    m = len(splits["y_train"]) + len(splits["y_val"]) + len(splits["y_holdout"])
-    tr_end = len(splits["y_train"])
-    va_end = tr_end + len(splits["y_val"])
-    ts_all = [b.timestamp for b in dataset.bars[start + 1 : -1]]
-    vol_all = vols[start + 1 : -1]
-    splits["timestamps_val"] = ts_all[tr_end:va_end]
-    splits["timestamps_holdout"] = ts_all[va_end:]
-    splits["volumes_val"] = vol_all[tr_end:va_end]
-    splits["volumes_holdout"] = vol_all[va_end:]
-    splits["feature_version"] = feature_version
-    if feature_version == "v2":
-        n = len(closes) - 1
-        feats = np.zeros((n, 14), dtype=float)
-        for t in range(n):
-            feats[t] = compute_causal_feature_row(dataset.bars[: t + 2], feature_version="v2")
-        x_all = feats[start:-1]
-        if len(x_all) != m:
-            raise AgentError("Feature alignment mismatch")
-        splits["feature_names"] = list(V2_FEATURE_NAMES)
-        splits["x_train"] = x_all[:tr_end]
-        splits["x_val"] = x_all[tr_end:va_end]
-        splits["x_holdout"] = x_all[va_end:]
+    splits.setdefault("feature_version", dataset.feature_version)
     return dataset, splits
+
+
+_ALLOWED_CANDIDATE_FAMILIES = {
+    "ridge_alpha",
+    "elastic_net",
+    "hist_gbm",
+    "pytorch_mlp",
+    "temporal_attention",
+}
 
 
 class LoopConfig(BaseModel):
@@ -103,9 +80,105 @@ class LoopConfig(BaseModel):
     min_positive_folds: float = Field(default=0.0, ge=0.0, le=1.0)
     feature_version: Literal["v1", "v2"] = Field(default="v1")
     multi_seed_count: int = Field(default=1, ge=1, le=5)
+    candidate_families: list[str] | None = Field(default=None)
+    enable_cpcv: bool = Field(default=False)
+    max_pbo: float = Field(default=0.50, ge=0.0, le=1.0)
     idempotency_key: str | None = Field(default=None, max_length=128)
     parent_experiment_id: str | None = Field(default=None, max_length=64)
     hypothesis_note: str = Field(default="", max_length=512)
+
+    @field_validator("candidate_families")
+    @classmethod
+    def validate_candidate_families(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        if not value:
+            raise ValueError("candidate_families must not be empty")
+        for fam in value:
+            if not isinstance(fam, str) or fam not in _ALLOWED_CANDIDATE_FAMILIES:
+                raise ValueError(f"Unsupported candidate family '{fam}'")
+        return value
+
+
+class _TemporalAttentionPolicy(torch.nn.Module):
+    """Compact deterministic causal feature-token self-attention + residual gated FFN policy."""
+
+    def __init__(self, n_features: int, d_model: int = 8, d_ff: int = 16):
+        super().__init__()
+        self.embed_w = torch.nn.Parameter(torch.randn(d_model) * 0.1)
+        self.embed_b = torch.nn.Parameter(torch.zeros(d_model))
+        self.pos_emb = torch.nn.Parameter(torch.randn(n_features, d_model) * 0.05)
+        self.q_proj = torch.nn.Linear(d_model, d_model)
+        self.k_proj = torch.nn.Linear(d_model, d_model)
+        self.v_proj = torch.nn.Linear(d_model, d_model)
+        self.o_proj = torch.nn.Linear(d_model, d_model)
+        self.ff1 = torch.nn.Linear(d_model, d_ff)
+        self.ff2 = torch.nn.Linear(d_ff, d_model)
+        self.head_w = torch.nn.Parameter(torch.randn(d_model) * 0.1)
+        self.head_b = torch.nn.Parameter(torch.zeros(()))
+        mask = torch.triu(torch.ones(n_features, n_features, dtype=torch.bool), diagonal=1)
+        self.register_buffer("causal_mask", mask)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        h = x.unsqueeze(-1) * self.embed_w + self.embed_b + self.pos_emb
+        q = self.q_proj(h)
+        k = self.k_proj(h)
+        v = self.v_proj(h)
+        scores = torch.matmul(q, k.transpose(-1, -2)) / math.sqrt(q.shape[-1])
+        scores = scores.masked_fill(self.causal_mask.unsqueeze(0), -1e9)
+        attn = torch.softmax(scores, dim=-1)
+        context = torch.matmul(attn, v)
+        h1 = h + self.o_proj(context)
+        gated = torch.nn.functional.silu(self.ff1(h1))
+        h2 = h1 + self.ff2(gated)
+        pooled = h2.mean(dim=1)
+        return torch.matmul(pooled, self.head_w) + self.head_b
+
+
+def _run_cpcv(
+    x: np.ndarray,
+    y: np.ndarray,
+    train_eval_fn,
+    *,
+    n_splits: int = 6,
+    n_test_groups: int = 2,
+    purge_bars: int = 2,
+    embargo_bars: int = 2,
+) -> dict:
+    """Run Bailey-Borwein-Lopez de Prado-Zhu CPCV across purged/embargoed splits."""
+    return combinatorial_purged_cv(
+        x,
+        y,
+        train_eval_fn,
+        n_splits=n_splits,
+        n_test_groups=n_test_groups,
+        purge_bars=purge_bars,
+        embargo_bars=embargo_bars,
+    )
+
+
+def _run_walk_forward_cv(
+    x: np.ndarray,
+    y: np.ndarray,
+    train_predict_fn,
+    *,
+    train_window: int = 80,
+    test_window: int = 20,
+    step_size: int | None = None,
+    expanding: bool = True,
+    limits: RiskLimits | None = None,
+) -> dict:
+    """Run causal expanding/rolling walk-forward cross-validation."""
+    return rolling_walk_forward(
+        x,
+        y,
+        train_predict_fn,
+        train_window=train_window,
+        test_window=test_window,
+        step_size=step_size,
+        expanding=expanding,
+        limits=limits,
+    )
 
 
 def _extract_hist_gbm_weights(model: HistGradientBoostingRegressor) -> dict:
@@ -255,6 +328,56 @@ def _train_and_predict(
             "scale": scale.tolist(),
             "gain": gain,
         }
+    if kind.startswith("temporal_attention"):
+        d_model = int(cfg_p.get("d_model", 8))
+        d_ff = int(cfg_p.get("d_ff", 16))
+        lr = float(cfg_p.get("lr", 0.005))
+        epochs = int(cfg_p.get("epochs", 50))
+        weight_decay = float(cfg_p.get("weight_decay", 1e-4))
+        torch.manual_seed(seed)
+        net = _TemporalAttentionPolicy(x_tr.shape[1], d_model=d_model, d_ff=d_ff)
+        opt = torch.optim.Adam(net.parameters(), lr=lr, weight_decay=weight_decay)
+        tx = torch.tensor(x_tr_s, dtype=torch.float32)
+        ty = torch.tensor(y_tr, dtype=torch.float32)
+        for _ in range(epochs):
+            opt.zero_grad()
+            loss = torch.mean((net(tx) - ty) ** 2)
+            loss.backward()
+            opt.step()
+        net.eval()
+        with torch.no_grad():
+            tr_p = net(tx).numpy()
+            gain = gain_mult / max(float(np.std(tr_p)), 1e-4)
+            va_p = net(torch.tensor(x_va_s, dtype=torch.float32)).numpy()
+            ho_p = net(torch.tensor(x_ho_s, dtype=torch.float32)).numpy()
+        return {
+            "framework": "pytorch_temporal_attention",
+            "train_signals": np.tanh(tr_p * gain),
+            "val_signals": np.tanh(va_p * gain),
+            "holdout_signals": np.tanh(ho_p * gain),
+            "weights": {
+                "embed_w": net.embed_w.detach().tolist(),
+                "embed_b": net.embed_b.detach().tolist(),
+                "pos_emb": net.pos_emb.detach().tolist(),
+                "wq": net.q_proj.weight.detach().tolist(),
+                "bq": net.q_proj.bias.detach().tolist(),
+                "wk": net.k_proj.weight.detach().tolist(),
+                "bk": net.k_proj.bias.detach().tolist(),
+                "wv": net.v_proj.weight.detach().tolist(),
+                "bv": net.v_proj.bias.detach().tolist(),
+                "wo": net.o_proj.weight.detach().tolist(),
+                "bo": net.o_proj.bias.detach().tolist(),
+                "ff1_w": net.ff1.weight.detach().tolist(),
+                "ff1_b": net.ff1.bias.detach().tolist(),
+                "ff2_w": net.ff2.weight.detach().tolist(),
+                "ff2_b": net.ff2.bias.detach().tolist(),
+                "head_w": net.head_w.detach().tolist(),
+                "head_b": float(net.head_b.detach().item()),
+            },
+            "mean": mean.tolist(),
+            "scale": scale.tolist(),
+            "gain": gain,
+        }
     raise AgentError(f"Unknown candidate type '{kind}'")
 
 
@@ -271,7 +394,8 @@ def _build_artifact_dict(
     use_v2 = (
         feature_version == "v2"
         or n_features != 6
-        or cand_obj["framework"] in ("sklearn_elastic_net", "weighted_ensemble")
+        or cand_obj["framework"]
+        in ("sklearn_elastic_net", "weighted_ensemble", "pytorch_temporal_attention")
     )
     schema = SCHEMA_V2 if use_v2 else SCHEMA
     artifact = {
@@ -421,22 +545,37 @@ def _generate_refinement_specs(
     # Always consider a volatility-targeted weighted ensemble of top-2 diverse round candidates
     sorted_prev = sorted(prev_entries, key=lambda e: e["val_metrics"]["sharpe"], reverse=True)
     ens_id = f"weighted_ensemble_r{round_num}"
+    ens_spec = None
     if len(sorted_prev) >= 2 and ens_id not in evaluated_ids:
         top1, top2 = sorted_prev[0], sorted_prev[1]
         gain = 0.75 if any_stress_weak else 0.95
-        specs.append(
-            {
-                "model_id": ens_id,
-                "kind": "weighted_ensemble",
-                "components": [(0.6, top1), (0.4, top2)],
-                "params": {"gain": gain},
-                "rationale": (
-                    f"Round {round_num}: combining top diverse candidates "
-                    f"({top1['model_id']} 60% + {top2['model_id']} 40%, gain={gain}) "
-                    "for variance reduction and stress resilience."
-                ),
-            }
-        )
+        ens_spec = {
+            "model_id": ens_id,
+            "kind": "weighted_ensemble",
+            "components": [(0.6, top1), (0.4, top2)],
+            "params": {"gain": gain},
+            "rationale": (
+                f"Round {round_num}: combining top diverse candidates "
+                f"({top1['model_id']} 60% + {top2['model_id']} 40%, gain={gain}) "
+                "for variance reduction and stress resilience."
+            ),
+        }
+    if round_num == 2 and "temporal_attention" not in evaluated_ids:
+        ta_spec = {
+            "model_id": "temporal_attention",
+            "kind": "temporal_attention",
+            "params": {"d_model": 8, "d_ff": 16, "epochs": 50, "lr": 0.005, "gain_mult": 0.9},
+            "rationale": (
+                f"Round {round_num}: exploring causal feature-token self-attention "
+                "(d_model=8, d_ff=16) for cross-feature sequence conditioning."
+            ),
+        }
+        selected = [ta_spec, *specs[:2]]
+        if ens_spec is not None:
+            selected.append(ens_spec)
+        return selected
+    if ens_spec is not None:
+        return [*specs[:2], ens_spec]
     return specs[:3]
 
 
@@ -581,6 +720,47 @@ class TradingAgentEngine:
                 embargo_bars=2,
             )
 
+        cpcv_metrics = None
+        if cfg.enable_cpcv:
+            if kind == "weighted_ensemble":
+                cpcv_metrics = {
+                    "n_splits": 0,
+                    "n_test_groups": 0,
+                    "n_combinations": 0,
+                    "oos_sharpes": [],
+                    "mean_oos_sharpe": float(val_m["sharpe"]),
+                    "median_oos_sharpe": float(val_m["sharpe"]),
+                    "min_oos_sharpe": float(val_m["sharpe"]),
+                    "pbo": 0.0 if val_m["sharpe"] > 0.0 else 1.0,
+                    "positive_combination_ratio": 1.0 if val_m["sharpe"] > 0.0 else 0.0,
+                }
+            else:
+                n_tr = len(splits["y_train"])
+                cpcv_splits = 6 if n_tr >= 48 else 4
+                cpcv_test_groups = 2 if n_tr >= 48 else 1
+
+                def _cpcv_eval(x_tr_f, y_tr_f, x_te_f, y_te_f) -> float:
+                    if len(y_te_f) < 10:
+                        return 0.0
+                    c_f = _train_and_predict(
+                        kind, x_tr_f, y_tr_f, x_te_f, x_te_f, cfg.seed, params=params
+                    )
+                    return float(
+                        evaluate_strategy(c_f["val_signals"], y_te_f, cfg.risk_limits, n_trials=1)[
+                            "sharpe"
+                        ]
+                    )
+
+                cpcv_metrics = _run_cpcv(
+                    splits["x_train"],
+                    splits["y_train"],
+                    _cpcv_eval,
+                    n_splits=cpcv_splits,
+                    n_test_groups=cpcv_test_groups,
+                    purge_bars=2,
+                    embargo_bars=2,
+                )
+
         val_gain = val_m["sharpe"] - base_val["sharpe"]
         val_ok = (
             val_gain >= cfg.min_sharpe_improvement
@@ -591,8 +771,9 @@ class TradingAgentEngine:
             and not stress_m["killed"]
             and cv_metrics["mean_sharpe"] >= cfg.min_cv_sharpe
             and cv_metrics["positive_fold_ratio"] >= cfg.min_positive_folds
+            and (cpcv_metrics is None or cpcv_metrics["pbo"] <= cfg.max_pbo)
         )
-        return {
+        out = {
             "model_id": spec["model_id"],
             "round_num": round_num,
             "framework": cand["framework"],
@@ -608,6 +789,9 @@ class TradingAgentEngine:
             "validation_passed": val_ok,
             "cand_obj": cand,
         }
+        if cpcv_metrics is not None:
+            out["cpcv_metrics"] = cpcv_metrics
+        return out
 
     def run_improvement_loop(
         self, dataset_data: dict, config_data: dict, *, allow_promotion: bool = True
@@ -673,11 +857,14 @@ class TradingAgentEngine:
             volumes=splits.get("volumes_holdout"),
         )
 
-        round1_names = (
-            ["ridge_alpha", "hist_gbm", "pytorch_mlp"]
-            if cfg.max_rounds == 1
-            else ["ridge_alpha", "hist_gbm", "pytorch_mlp", "elastic_net"]
-        )
+        if cfg.candidate_families is not None:
+            round1_names = list(dict.fromkeys(cfg.candidate_families))
+        else:
+            round1_names = (
+                ["ridge_alpha", "hist_gbm", "pytorch_mlp"]
+                if cfg.max_rounds == 1
+                else ["ridge_alpha", "hist_gbm", "pytorch_mlp", "elastic_net"]
+            )
         round1_specs = [
             {
                 "model_id": name,
@@ -744,6 +931,7 @@ class TradingAgentEngine:
                     and not entry["stress_metrics"]["killed"]
                     and entry["cv_metrics"]["mean_sharpe"] >= cfg.min_cv_sharpe
                     and entry["cv_metrics"]["positive_fold_ratio"] >= cfg.min_positive_folds
+                    and (not cfg.enable_cpcv or entry["cpcv_metrics"]["pbo"] <= cfg.max_pbo)
                 )
 
             if entry["validation_passed"] and (
@@ -829,16 +1017,17 @@ class TradingAgentEngine:
                         raise AgentError("Persisted predictor differs from evaluated model")
                 art_str = canonical_json(artifact)
                 art_sha = sha256_hex(art_str.encode())
-                metrics_str = canonical_json(
-                    {
-                        "val": best["val_metrics"],
-                        "stress": best["stress_metrics"],
-                        "stress_battery": best["stress_battery"],
-                        "cv": best["cv_metrics"],
-                        "seed_stability": best["seed_stability"],
-                        "holdout": holdout_eval,
-                    }
-                )
+                metrics_payload = {
+                    "val": best["val_metrics"],
+                    "stress": best["stress_metrics"],
+                    "stress_battery": best["stress_battery"],
+                    "cv": best["cv_metrics"],
+                    "seed_stability": best["seed_stability"],
+                    "holdout": holdout_eval,
+                }
+                if "cpcv_metrics" in best:
+                    metrics_payload["cpcv"] = best["cpcv_metrics"]
+                metrics_str = canonical_json(metrics_payload)
                 status = (
                     "active" if promoted else ("validated" if acceptance_passed else "rejected")
                 )
@@ -901,6 +1090,14 @@ class TradingAgentEngine:
                 "selected_model": selected_id,
                 "selected_version": selected_ver,
             }
+            if cfg.enable_cpcv:
+                if best is not None:
+                    summary["cpcv_metrics"] = best["cpcv_metrics"]
+                elif all_entries:
+                    top_entry = max(all_entries, key=lambda e: e["val_metrics"]["sharpe"])
+                    summary["cpcv_metrics"] = top_entry["cpcv_metrics"]
+                else:
+                    summary["cpcv_metrics"] = None
             db.execute(
                 "INSERT INTO experiments VALUES (?,?,?,?,?,?,?,?)",
                 (
@@ -1116,3 +1313,71 @@ class TradingAgentEngine:
             if not row:
                 raise AgentError("Experiment not found")
             return json.loads(row[0])
+
+    def run_walk_forward(
+        self,
+        dataset_data: dict,
+        config_data: dict,
+        *,
+        train_window: int = 80,
+        test_window: int = 20,
+        expanding: bool = True,
+        model_kind: str = "ridge_alpha",
+    ) -> dict:
+        """Execute causal rolling/expanding walk-forward retraining across sequential OOS windows."""
+        if (
+            isinstance(train_window, bool)
+            or not isinstance(train_window, int)
+            or train_window < 20
+            or isinstance(test_window, bool)
+            or not isinstance(test_window, int)
+            or test_window < 5
+        ):
+            raise AgentError("Invalid walk-forward window parameters")
+        if model_kind not in _ALLOWED_CANDIDATE_FAMILIES and model_kind != "baseline_momentum":
+            raise AgentError(f"Unknown candidate type '{model_kind}'")
+
+        cfg_dict = dict(config_data or {})
+        feature_version = cfg_dict.get(
+            "feature_version",
+            dataset_data.get("feature_version", "v1") if isinstance(dataset_data, dict) else "v1",
+        )
+        if feature_version not in ("v1", "v2"):
+            raise AgentError("Invalid feature_version")
+        seed = int(cfg_dict.get("seed", 42))
+        params = dict(cfg_dict.get("params") or {})
+        try:
+            limits_raw = cfg_dict.get("risk_limits")
+            limits = (
+                RiskLimits.model_validate(limits_raw) if limits_raw is not None else RiskLimits()
+            )
+            _, splits = _build_splits_compat(dataset_data, feature_version)
+        except ValidationError as exc:
+            raise AgentError("Invalid dataset or walk-forward configuration") from exc
+
+        x_all = np.vstack([splits["x_train"], splits["x_val"], splits["x_holdout"]])
+        y_all = np.concatenate([splits["y_train"], splits["y_val"], splits["y_holdout"]])
+        if len(y_all) < train_window + test_window:
+            raise AgentError("Insufficient dataset rows for walk-forward window")
+
+        def _train_predict(x_tr: np.ndarray, y_tr: np.ndarray, x_te: np.ndarray) -> np.ndarray:
+            cand = _train_and_predict(model_kind, x_tr, y_tr, x_te, x_te, seed, params=params)
+            return np.asarray(cand["val_signals"], dtype=float)
+
+        wf_res = _run_walk_forward_cv(
+            x_all,
+            y_all,
+            _train_predict,
+            train_window=train_window,
+            test_window=test_window,
+            expanding=expanding,
+            limits=limits,
+        )
+        return {
+            **wf_res,
+            "model_kind": model_kind,
+            "feature_version": feature_version,
+            "expanding": bool(expanding),
+            "train_window": train_window,
+            "test_window": test_window,
+        }

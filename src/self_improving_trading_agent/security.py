@@ -9,9 +9,11 @@ import secrets
 import shutil
 import sqlite3
 import tempfile
-from contextlib import closing, contextmanager
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, Protocol, runtime_checkable
 
 V1_SCHEMA = """
 CREATE TABLE models(
@@ -157,6 +159,91 @@ def sanitize_text(value: str, *, max_len: int = 512) -> str:
     return value
 
 
+def safe_resolve_data_path(file_path: str | Path, allowed_dir: str | Path) -> Path:
+    """Resolve a data file path strictly within allowed_dir without traversal or symlinks."""
+    if not isinstance(file_path, (str, Path)) or not isinstance(allowed_dir, (str, Path)):
+        raise AgentError("Invalid path argument: string or Path required")
+    raw_str = str(file_path)
+    if not raw_str or not raw_str.strip():
+        raise AgentError("Data path must not be empty")
+    if "\x00" in raw_str or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_str):
+        raise AgentError("Control characters are not allowed in data path")
+    normalized_parts = raw_str.replace("\\", "/").split("/")
+    if ".." in normalized_parts or ".." in Path(raw_str).parts:
+        raise AgentError("Path traversal '..' is not allowed in data path")
+
+    allowed_path = Path(allowed_dir)
+    if allowed_path.is_symlink():
+        raise AgentError("Allowed data directory must not be a symlink")
+    allowed_base = allowed_path.resolve(strict=False)
+
+    candidate_input = Path(file_path)
+    if candidate_input.is_absolute():
+        if candidate_input.is_symlink():
+            raise AgentError("Symlinks are not permitted in data path")
+        reached_allowed = False
+        for parent in candidate_input.parents:
+            if parent == allowed_path or parent == allowed_base:
+                reached_allowed = True
+                break
+            if parent.is_symlink():
+                raise AgentError("Symlinks are not permitted in data path")
+        if not reached_allowed:
+            raise AgentError("Data path must reside inside allowed data directory")
+        candidate = candidate_input
+    else:
+        cur = allowed_path
+        for part in candidate_input.parts:
+            cur = cur / part
+            if cur.is_symlink():
+                raise AgentError("Symlinks are not permitted in data path")
+        candidate = allowed_path / candidate_input
+
+    resolved = candidate.resolve(strict=False)
+    if not resolved.is_relative_to(allowed_base):
+        raise AgentError("Resolved path escapes allowed data directory")
+    if resolved == allowed_base:
+        raise AgentError("Data path must name a file inside allowed data directory")
+    if resolved.is_symlink():
+        raise AgentError("Symlink target rejected")
+    return resolved
+
+
+@runtime_checkable
+class StorageBackend(Protocol):
+    """Persistence boundary protocol implemented by AgentDatabase and future DB adapters."""
+
+    def transaction(self) -> AbstractContextManager[Any]:
+        """Open an atomic write/read transaction yielding a DB connection/session."""
+        ...
+
+    def append_audit(self, db: Any, *, actor: str, action: str, detail: dict) -> None:
+        """Append an HMAC-chained audit event within an active transaction."""
+        ...
+
+    def record_telemetry(
+        self,
+        endpoint: str,
+        latency_ms: float,
+        status_code: int,
+        detail: dict | None = None,
+    ) -> None:
+        """Persist an API or system telemetry timing event."""
+        ...
+
+    def get_telemetry_summary(self) -> dict:
+        """Return aggregated latency quantiles, error counts, and recent telemetry events."""
+        ...
+
+    def backup(self, dest_dir: str | Path) -> dict:
+        """Create a consistent snapshot of database state and audit key."""
+        ...
+
+    def restore(self, backup_dir: str | Path) -> dict:
+        """Validate and atomically restore a backup snapshot."""
+        ...
+
+
 def _percentile(sorted_vals: list[float], pct: float) -> float:
     if not sorted_vals:
         return 0.0
@@ -247,13 +334,20 @@ class AgentDatabase:
                 version = 2
             if version != 2:
                 raise AgentError("Incompatible database schema version")
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA synchronous=NORMAL")
+            db.execute("PRAGMA busy_timeout=5000")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     @contextmanager
-    def transaction(self):
+    def transaction(self) -> Iterator[sqlite3.Connection]:
         if self.db_path.is_symlink() or self.db_path.stat().st_mode & 0o077:
             raise AgentError("Database security invariant violated")
         with closing(sqlite3.connect(self.db_path, timeout=10)) as db:
             db.row_factory = sqlite3.Row
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA synchronous=NORMAL")
+            db.execute("PRAGMA busy_timeout=5000")
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("BEGIN IMMEDIATE")
             try:
@@ -348,7 +442,11 @@ class AgentDatabase:
         dest.mkdir(parents=True, mode=0o700, exist_ok=True)
         bak_db = dest / "agent.db.bak"
         bak_key = dest / "audit.key.bak"
-        with closing(sqlite3.connect(self.db_path)) as src, closing(sqlite3.connect(bak_db)) as dst:
+        with (
+            closing(sqlite3.connect(self.db_path, timeout=10)) as src,
+            closing(sqlite3.connect(bak_db)) as dst,
+        ):
+            src.execute("PRAGMA wal_checkpoint(PASSIVE)")
             src.backup(dst)
         bak_db.chmod(0o600)
         shutil.copy2(self.hmac_key_path, bak_key)
@@ -405,10 +503,14 @@ class AgentDatabase:
                 # SQLite backup publishes in a single destination transaction. No
                 # live DB/key file is touched until all staging checks have passed.
                 with (
-                    closing(sqlite3.connect(stage.db_path)) as src,
-                    closing(sqlite3.connect(self.db_path)) as dst,
+                    closing(sqlite3.connect(stage.db_path, timeout=10)) as src,
+                    closing(sqlite3.connect(self.db_path, timeout=10)) as dst,
                 ):
+                    src.execute("PRAGMA wal_checkpoint(TRUNCATE)")
                     src.backup(dst)
+                    dst.execute("PRAGMA journal_mode=WAL")
+                    dst.execute("PRAGMA synchronous=NORMAL")
+                    dst.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             except sqlite3.DatabaseError as exc:
                 raise AgentError("Invalid backup database") from exc
         return verify_audit_chain(self)

@@ -1,0 +1,22 @@
+import json,tempfile
+from pathlib import Path
+from unittest.mock import patch
+from self_improving_trading_agent.data import generate_regime_bars
+from self_improving_trading_agent.loop import TradingAgentEngine
+from self_improving_trading_agent.security import AgentDatabase
+case=Path(__file__).resolve().parent
+out={}
+with tempfile.TemporaryDirectory(prefix='stress-independent-',dir=case) as tmp:
+ eng=TradingAgentEngine(AgentDatabase(Path(tmp)/'fault-fixture'))
+ failed={'scenarios':{'latency_shock':{'killed':True,'risk_violations':1,'max_drawdown':.9}},'worst_drawdown':.9,'any_killed':True,'all_passed':False}
+ with patch('self_improving_trading_agent.loop.run_stress_battery',return_value=failed):
+  r=eng.run_improvement_loop({'symbol':'SYNTH-CONTROL','bars':generate_regime_bars(count=260,seed=7)}, {'experiment_id':'forced-failed-stress','min_sharpe_improvement':.05,'min_dsr':.5})
+ chosen=next((x for x in r['trials'] if x['model_id']==r['selected_model']),None)
+ out['fault_injection']={'promoted':r['promoted'],'selected':r['selected_model'],'selected_stress_battery':chosen['stress_battery'] if chosen else None,'failed_stress_blocked':not r['promoted']}
+ # A single predetermined mean-reverting synthetic scenario stresses latency sign reversal.
+ eng=TradingAgentEngine(AgentDatabase(Path(tmp)/'actual-scenario'))
+ r=eng.run_improvement_loop({'symbol':'SYNTH-LATENCY','bars':generate_regime_bars(count=2400,seed=21,regime='mean_reverting')},{'experiment_id':'latency-mean-reversion','candidate_families':['ridge_alpha']})
+ chosen=next((x for x in r['trials'] if x['model_id']==r['selected_model']),None)
+ out['actual_synthetic_scenario']={'generator':{'count':2400,'seed':21,'regime':'mean_reverting'},'promoted':r['promoted'],'selected':r['selected_model'],'rejection_reason':r['rejection_reason'],'trials':r['trials'],'holdout':r['holdout_eval'],'failed_stress_blocked':not(r['promoted'] and chosen and not chosen['stress_battery']['all_passed'])}
+(case/'independent-stress-results.json').write_text(json.dumps(out,indent=2))
+print(json.dumps({k:{i:v for i,v in item.items() if i in ['promoted','selected','failed_stress_blocked']} for k,item in out.items()},indent=2))

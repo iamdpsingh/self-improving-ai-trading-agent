@@ -20,6 +20,143 @@ class RiskLimits(BaseModel):
     borrow_bps_annual: float = Field(default=0.0, ge=0.0, le=1000.0)
     latency_bars: int = Field(default=0, ge=0, le=10)
     max_volume_participation: float = Field(default=1.0, gt=0.0, le=1.0)
+    use_l2_microstructure: bool = Field(default=False)
+
+
+def build_synthetic_l2_book(
+    mid_price: float,
+    bar_volume: float,
+    spread_bps: float = 2.0,
+    levels: int = 5,
+) -> dict:
+    """Build a synthetic bar-derived L2 order book from OHLCV mid_price and bar_volume.
+
+    IMPORTANT: This models simulated L2 depth derived purely from bar-level OHLCV/volume
+    for research microstructure sensitivity testing — it is NOT a live exchange L2/L3 feed.
+    """
+    if (
+        not math.isfinite(mid_price)
+        or mid_price <= 0.0
+        or not math.isfinite(bar_volume)
+        or bar_volume < 0.0
+        or not math.isfinite(spread_bps)
+        or spread_bps < 0.0
+        or isinstance(levels, bool)
+        or not isinstance(levels, int)
+        or not 1 <= levels <= 50
+    ):
+        raise ValueError("Invalid parameters for synthetic L2 order book")
+
+    half_spread = (spread_bps * 0.5) * 1e-4
+    step_frac = max(spread_bps * 0.5, 1.0) * 1e-4
+    side_depth = float(bar_volume) * 0.15
+    raw_weights = [1.0 + 0.5 * idx for idx in range(levels)]
+    w_sum = sum(raw_weights)
+
+    bids: list[dict[str, float]] = []
+    asks: list[dict[str, float]] = []
+    for idx in range(levels):
+        sz = side_depth * (raw_weights[idx] / w_sum)
+        bid_px = max(1e-6, float(mid_price) * (1.0 - half_spread - idx * step_frac))
+        ask_px = float(mid_price) * (1.0 + half_spread + idx * step_frac)
+        bids.append({"price": bid_px, "size": float(sz)})
+        asks.append({"price": ask_px, "size": float(sz)})
+
+    return {
+        "mid_price": float(mid_price),
+        "spread_bps": float(spread_bps),
+        "bids": bids,
+        "asks": asks,
+    }
+
+
+def simulate_l2_execution(
+    order_fraction: float,
+    book: dict,
+    *,
+    reference_notional: float = 100_000.0,
+) -> dict:
+    """Walk synthetic L2 book levels to compute VWAP execution, slippage_bps, and fill fraction.
+
+    Operates on simulated bar-derived L2 books (or compatible {'bids', 'asks'} dicts),
+    never live exchange order routing.
+    """
+    if (
+        not math.isfinite(order_fraction)
+        or not math.isfinite(reference_notional)
+        or reference_notional <= 0.0
+        or not isinstance(book, dict)
+        or "bids" not in book
+        or "asks" not in book
+    ):
+        raise ValueError("Invalid inputs for synthetic L2 execution")
+
+    bids = book["bids"]
+    asks = book["asks"]
+    if not isinstance(bids, list) or not isinstance(asks, list) or not bids or not asks:
+        raise ValueError("Book must contain non-empty 'bids' and 'asks' lists")
+
+    bids_sorted = sorted(bids, key=lambda lv: float(lv["price"]), reverse=True)
+    asks_sorted = sorted(asks, key=lambda lv: float(lv["price"]))
+
+    raw_mid = book.get("mid_price")
+    if raw_mid is not None:
+        mid_price = float(raw_mid)
+    else:
+        mid_price = 0.5 * (float(bids_sorted[0]["price"]) + float(asks_sorted[0]["price"]))
+    if not math.isfinite(mid_price) or mid_price <= 0.0:
+        raise ValueError("Invalid book mid_price")
+
+    if abs(order_fraction) <= 1e-12:
+        return {
+            "vwap_price": mid_price,
+            "slippage_bps": 0.0,
+            "filled_fraction": 1.0,
+            "levels_consumed": 0,
+        }
+
+    is_buy = order_fraction > 0.0
+    side_levels = asks_sorted if is_buy else bids_sorted
+    target_notional = abs(float(order_fraction)) * float(reference_notional)
+    target_shares = target_notional / mid_price
+
+    remaining = target_shares
+    filled_shares = 0.0
+    notional_filled = 0.0
+    levels_consumed = 0
+
+    for lvl in side_levels:
+        px = float(lvl["price"])
+        sz = float(lvl["size"])
+        if not math.isfinite(px) or not math.isfinite(sz) or px <= 0.0 or sz <= 0.0:
+            continue
+        take = min(remaining, sz)
+        if take > 0.0:
+            levels_consumed += 1
+            filled_shares += take
+            notional_filled += take * px
+            remaining -= take
+        if remaining <= 1e-12:
+            break
+
+    if filled_shares <= 1e-12:
+        return {
+            "vwap_price": mid_price,
+            "slippage_bps": 0.0,
+            "filled_fraction": 0.0,
+            "levels_consumed": 0,
+        }
+
+    vwap_price = notional_filled / filled_shares
+    filled_fraction = min(1.0, filled_shares / target_shares)
+    side_sign = 1.0 if is_buy else -1.0
+    slippage_bps = max(0.0, side_sign * ((vwap_price - mid_price) / mid_price) * 10_000.0)
+    return {
+        "vwap_price": float(vwap_price),
+        "slippage_bps": float(slippage_bps),
+        "filled_fraction": float(filled_fraction),
+        "levels_consumed": int(levels_consumed),
+    }
 
 
 def _bootstrap_sharpe_ci(
@@ -116,6 +253,7 @@ def evaluate_strategy(
     turnovers: list[float] = []
     cost_drags: list[float] = []
     fill_ratios: list[float] = []
+    l2_slippages_bps: list[float] = []
 
     for idx, (s_val, r_val) in enumerate(zip(eff_sig, ret, strict=True)):
         desired_delta = 0.0
@@ -160,7 +298,16 @@ def evaluate_strategy(
         )
         spread_cost = turnover * ((0.5 * limits.spread_bps * stress_cost_mult) * 1e-4)
         borrow_cost = abs(min(0.0, target)) * ((limits.borrow_bps_annual / 252.0) * 1e-4)
-        tx = tx_cost + impact_cost + spread_cost + borrow_cost
+        l2_slippage_cost = 0.0
+        if limits.use_l2_microstructure and turnover > 1e-12:
+            bar_vol = float(vol_arr[idx]) if vol_arr is not None else 10_000.0
+            book_spread = (limits.spread_bps if limits.spread_bps > 0.0 else 2.0) * stress_cost_mult
+            book = build_synthetic_l2_book(100.0, max(0.0, bar_vol), spread_bps=book_spread)
+            exec_res = simulate_l2_execution(target - prev_pos, book, reference_notional=100_000.0)
+            l2_slip_bps = exec_res["slippage_bps"] * stress_impact_mult
+            l2_slippage_cost = turnover * (l2_slip_bps * 1e-4)
+            l2_slippages_bps.append(float(l2_slip_bps))
+        tx = tx_cost + impact_cost + spread_cost + borrow_cost + l2_slippage_cost
 
         step_net = target * float(r_val) - tx
         equity = max(1e-6, equity * (1.0 + step_net))
@@ -206,6 +353,7 @@ def evaluate_strategy(
         "sortino_ratio": float(sortino),
         "calmar_ratio": float(calmar),
         "sharpe_ci": _bootstrap_sharpe_ci(arr),
+        "avg_l2_slippage_bps": float(np.mean(l2_slippages_bps)) if l2_slippages_bps else 0.0,
     }
     if return_curve:
         result["equity_curve"] = cum.tolist()

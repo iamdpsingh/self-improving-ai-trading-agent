@@ -7,24 +7,23 @@ from pathlib import Path
 
 import uvicorn
 
-from .api import create_app
+from .adapters import CSVBarAdapter, JSONBarAdapter, SQLiteBarAdapter
+from .api import create_app, run_cpcv_report
 from .data import generate_regime_bars
 from .loop import TradingAgentEngine
+from .paper import PaperTradingManager
+from .portfolio import evaluate_portfolio
 from .security import (
     AgentDatabase,
     AgentError,
     AuthStore,
     canonical_json,
     redact_secrets,
+    safe_resolve_data_path,
     sanitize_identifier,
     sanitize_text,
     verify_audit_chain,
 )
-
-try:
-    from .paper import PaperTradingManager
-except ImportError:  # pragma: no cover - optional before module merge
-    PaperTradingManager = None  # type: ignore[assignment,misc]
 
 
 def main():
@@ -42,6 +41,10 @@ def main():
             "predict",
             "paper-start",
             "paper-step",
+            "portfolio-eval",
+            "walk-forward",
+            "cpcv",
+            "ingest",
             "telemetry",
             "audit",
             "backup",
@@ -50,6 +53,7 @@ def main():
         ],
     )
     p.add_argument("--root", default=os.environ.get("TRADING_AGENT_ROOT", ".local/trading_agent"))
+    p.add_argument("--data-dir")
     p.add_argument("--file")
     p.add_argument("--out")
     p.add_argument("--model-id")
@@ -64,6 +68,19 @@ def main():
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--count", type=int, default=240)
     p.add_argument("--port", type=int, default=8081)
+    p.add_argument("--adapter", choices=["csv", "json", "sqlite"], default="csv")
+    p.add_argument("--symbol")
+    p.add_argument("--table", default="market_bars")
+    p.add_argument("--align-late", action="store_true")
+    p.add_argument("--train-window", type=int, default=80)
+    p.add_argument("--test-window", type=int, default=20)
+    p.add_argument("--no-expanding", action="store_true")
+    p.add_argument("--model-kind", default="ridge_alpha")
+    p.add_argument("--n-splits", type=int, default=6)
+    p.add_argument("--n-test-groups", type=int, default=2)
+    p.add_argument("--feature-version", choices=["v1", "v2"], default=None)
+    p.add_argument("--cpcv-model-kind", choices=["ridge", "elastic_net", "both"], default="both")
+    p.add_argument("--write-tokens")
     args = p.parse_args()
 
     try:
@@ -72,7 +89,20 @@ def main():
         engine = TradingAgentEngine(db)
         if args.command == "init":
             tokens = auth.initialize()
-            result = {"initialized": True, "roles": sorted(tokens)}
+            result: dict = {"initialized": True, "roles": sorted(tokens)}
+            if args.write_tokens:
+                tok_path = Path(args.write_tokens)
+                if tok_path.is_symlink():
+                    raise AgentError("Symlink token output path rejected")
+                tok_path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+                fd = os.open(
+                    tok_path,
+                    os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0),
+                    0o600,
+                )
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    handle.write(canonical_json(tokens))
+                result["tokens_file"] = str(tok_path)
         elif args.command == "generate-data":
             data = {
                 "symbol": "SYNTH",
@@ -178,6 +208,116 @@ def main():
             if not isinstance(bars, list):
                 raise AgentError("Paper step file must contain a bars list or {'bars': [...]}")
             result = paper_cls(db, engine).step_session(sid, bars)
+        elif args.command == "portfolio-eval":
+            if not args.file:
+                raise AgentError("--file is required for portfolio-eval")
+            payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
+            if (
+                not isinstance(payload, dict)
+                or "universe_bars" not in payload
+                or "signals_by_symbol" not in payload
+            ):
+                raise AgentError(
+                    "Portfolio file must contain 'universe_bars' and 'signals_by_symbol'"
+                )
+            kwargs = {
+                k: payload[k]
+                for k in (
+                    "lookback",
+                    "max_leverage",
+                    "max_asset_weight",
+                    "max_drawdown",
+                    "cost_bps",
+                    "impact_bps",
+                    "risk_aversion",
+                    "turnover_penalty",
+                    "market_neutral",
+                )
+                if k in payload
+            }
+            result = evaluate_portfolio(
+                payload["universe_bars"], payload["signals_by_symbol"], **kwargs
+            )
+            if args.out:
+                Path(args.out).write_text(canonical_json(result), encoding="utf-8")
+        elif args.command == "walk-forward":
+            wf_fn = getattr(engine, "run_walk_forward", None)
+            if wf_fn is None:
+                raise AgentError("Walk-forward engine method unavailable")
+            if not args.file:
+                raise AgentError("--file is required for walk-forward")
+            payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
+            if not isinstance(payload, dict):
+                raise AgentError("Walk-forward file must be a JSON object")
+            dataset = payload["dataset"] if "dataset" in payload else payload
+            config = payload.get("config") or {"experiment_id": "cli-walk-forward"}
+            result = wf_fn(
+                dataset,
+                config,
+                train_window=args.train_window,
+                test_window=args.test_window,
+                expanding=not args.no_expanding,
+                model_kind=sanitize_identifier(args.model_kind, field="model_kind"),
+            )
+            if args.out:
+                Path(args.out).write_text(canonical_json(result), encoding="utf-8")
+        elif args.command == "cpcv":
+            if not args.file:
+                raise AgentError("--file is required for cpcv")
+            payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
+            if not isinstance(payload, dict):
+                raise AgentError("CPCV file must be a JSON object")
+            dataset = payload["dataset"] if "dataset" in payload else payload
+            try:
+                result = run_cpcv_report(
+                    dataset,
+                    n_splits=args.n_splits,
+                    n_test_groups=args.n_test_groups,
+                    feature_version=args.feature_version,
+                    model_kind=args.cpcv_model_kind,
+                )
+            except NotImplementedError as exc:
+                raise AgentError(str(exc)) from exc
+            if args.out:
+                Path(args.out).write_text(canonical_json(result), encoding="utf-8")
+        elif args.command == "ingest":
+            if not args.file:
+                raise AgentError("--file is required for ingest")
+            data_dir = Path(args.data_dir) if args.data_dir else (Path(args.root) / "datasets")
+            if not data_dir.is_symlink():
+                data_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
+            resolved = safe_resolve_data_path(args.file, data_dir)
+            clean_sym = (
+                sanitize_identifier(args.symbol, field="symbol")
+                if args.symbol is not None
+                else None
+            )
+            clean_tbl = sanitize_identifier(args.table, field="table")
+            if args.adapter == "csv":
+                adapter = CSVBarAdapter(
+                    resolved, symbol=clean_sym or "CSV", align_late=args.align_late
+                )
+            elif args.adapter == "json":
+                adapter = JSONBarAdapter(resolved, symbol=clean_sym, align_late=args.align_late)
+            else:
+                adapter = SQLiteBarAdapter(
+                    resolved, table=clean_tbl, symbol=clean_sym, align_late=args.align_late
+                )
+            try:
+                bars = adapter.load_bars()
+            except FileNotFoundError as exc:
+                raise AgentError("Data file not found") from exc
+            sym_out = clean_sym or "LOADED"
+            if args.out:
+                Path(args.out).write_text(
+                    canonical_json({"symbol": sym_out, "bars": bars}), encoding="utf-8"
+                )
+            result = {
+                "adapter": args.adapter,
+                "symbol": sym_out,
+                "count": len(bars),
+                "bars": bars,
+            }
         elif args.command == "telemetry":
             result = {
                 "status": "ok",
@@ -193,7 +333,12 @@ def main():
         elif args.command == "restore":
             result = db.restore(args.file)
         else:
-            uvicorn.run(create_app(args.root), host="127.0.0.1", port=args.port, access_log=False)
+            uvicorn.run(
+                create_app(args.root, allowed_data_dir=args.data_dir),
+                host="127.0.0.1",
+                port=args.port,
+                access_log=False,
+            )
             return
         print(canonical_json(result))
     except (ValueError, KeyError, OSError, TypeError) as exc:

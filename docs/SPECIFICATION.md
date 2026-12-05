@@ -2,15 +2,17 @@
 
 ## Scope & Architecture
 
-Project **81** is an independently runnable trading research, adaptation, validation, paper-simulation, and governance product (MIT licensed, owned by Dhruv Pratap Singh). It implements a closed, auditable improvement loop without authorizing live brokerage routing.
+Project **81** is an independently runnable trading research, adaptation, multi-asset portfolio optimization, validation, paper-simulation, and governance product (MIT licensed, owned by Dhruv Pratap Singh). It implements a closed, auditable improvement loop without live exchange/market-data APIs or live brokerage routing.
 
 ```text
-Causal PIT Data (v1 6-feat / v2 14-feat + align_pit_series)
-  -> Multi-Round Hypothesis & Model Generator (Rules / Ridge / ElasticNet / HistGBM / PyTorch MLP / WeightedEnsemble)
-  -> Realistic Paper Simulator (latency, spread, impact, borrow, volume participation, kill switch)
-  -> Purged & Embargoed K-Fold CV + Block-Bootstrap CI + Cumulative DSR + 4-Scenario Stress Battery
+Local Read-Only PIT Adapters (CSV / JSON / SQLite) + Synthetic/Operator Bars
+  -> Causal PIT Data (v1 6-feat / v2 14-feat + align_pit_series)
+  -> Multi-Round Hypothesis & Model Generator (Rules / Ridge / ElasticNet / HistGBM / PyTorch MLP / Temporal Attention / WeightedEnsemble)
+  -> Realistic Paper & Simulated L2 Book Execution (latency, spread, impact, borrow, volume participation, kill switch)
+  -> Purged CV + CPCV/PBO + Rolling Walk-Forward + Block-Bootstrap CI + Cumulative DSR + 4-Scenario Stress Battery
+  -> Multi-Asset Cross-Sectional Portfolio Optimizer (shrinkage cov, dollar/factor neutralization, turnover penalty)
   -> Untouched Holdout Gate (single-use SHA-256 lock)
-  -> Immutable Versioned Registry (SQLite v2, Promote / Reject / Atomic Rollback)
+  -> Immutable Versioned Registry (SQLite v2 WAL, StorageBackend protocol, Promote / Reject / Atomic Rollback)
   -> Stateful PaperTradingManager (idempotent replay, outage halt, auto-rollback)
   -> FastAPI Service + Zero-CDN Web Console (GET /) + CLI + Python SDK + HMAC Audit Chain
 ```
@@ -18,18 +20,14 @@ Causal PIT Data (v1 6-feat / v2 14-feat + align_pit_series)
 ## Measurable Acceptance Criteria
 
 1. **Causal & Split Integrity:** Strict `available_at <= decision_time`, chronological `train / validation / untouched_holdout` boundaries, `align_pit_series` late-data alignment, SHA-256 holdout digest pinning, automatic rejection of holdout reuse, and shared `compute_feature_matrix` preventing train-serve skew.
-2. **Independent Risk Controls:** Position, notional, turnover, volume-participation, and max-drawdown kill switches execute outside the learned/adaptive policy; any violation forces candidate rejection or live paper halt.
-3. **Promotion Gate:** Candidate must outperform reference baseline on validation net Sharpe, pass cumulative-trial Deflated Sharpe Ratio, satisfy Purged CV and 4-scenario stress limits (`cost_vol_stress`, `latency_shock`, `liquidity_shock`, `signal_misspecification`), and pass the single-use untouched holdout gate before promotion.
-4. **Security, Persistence & Recovery:** RBAC Bearer authentication (`admin`, `researcher`, `viewer`), identifier/text prompt-injection sanitization, HMAC-SHA256 audit log verification, credential redaction, automatic `v1 -> v2` SQLite schema migration, atomic SQLite backup/restore, and instant/auto rollback to prior active versions.
-5. **Software & Operational Gates:** `>=90%` test coverage, `ruff check` + `ruff format --check`, `pip-audit`, `uv build`, frozen benchmark evaluation, and 9-drill operational/failure-recovery verification (`scripts/acceptance_drills.py`).
+2. **Independent Risk & Portfolio Controls:** Position, notional, turnover, volume-participation, concentration (`max_asset_weight`), neutrality (`market_neutral` + factor projection), and max-drawdown kill switches execute outside the learned/adaptive policy.
+3. **Promotion Gate:** Candidate must outperform reference baseline on validation net Sharpe, pass cumulative-trial Deflated Sharpe Ratio, satisfy Purged CV / optional CPCV `pbo <= max_pbo` and 4-scenario stress limits, and pass the single-use untouched holdout gate before promotion.
+4. **Security, Persistence & Recovery:** RBAC Bearer authentication (`admin`, `researcher`, `viewer`), identifier/text prompt-injection sanitization, path-safe read-only adapter resolution (`safe_resolve_data_path`), HMAC-SHA256 audit log verification, SQLite WAL + `v1 -> v2` schema migration, atomic SQLite backup/restore, and instant/auto rollback.
+5. **Software & Operational Gates:** `>=90%` test coverage, `ruff check` + `ruff format --check`, `pip-audit`, `uv build`, frozen benchmark evaluation, and 10-drill operational/failure-recovery verification (`scripts/acceptance_drills.py`).
 
 ## Limitations & Non-Claims
 
-- Simulation/paper trading only; no live broker order execution or real-market profitability guarantee.
-- Evaluated on frozen multi-regime synthetic and operator-supplied datasets; external market calibration requires separate operational data feeds.
-
-## Restore & Data-Only Predictor Guarantees
-
-Restore validates a private staging snapshot (SQLite integrity, foreign keys, exact v2 schema/version and HMAC audit chain) before publishing the database through SQLite's transactional backup API. Invalid backups and interrupted publication leave the live database and audit key unchanged.
-
-Predictors use data-only schemas (`trading-agent-predictor-v1` for 6-feature compatibility; `trading-agent-predictor-v2` for variable-feature and `weighted_ensemble` / `sklearn_elastic_net` artifacts) with zero `pickle` or executable code deserialization. `TradingAgentEngine(db).predict(model_id, version, rows)` reloads checksum-verified state without retraining.
+- **No live market-data or broker APIs:** Live exchange/data-vendor API connectors (FIX/WebSocket/Polygon/Alpaca) and live order routing are intentionally skipped. All inputs come from local read-only historical files (`CSVBarAdapter`, `JSONBarAdapter`, `SQLiteBarAdapter`), operator payloads, or deterministic synthetic regimes.
+- **Simulated L2 depth:** `build_synthetic_l2_book` models bar-derived depth ladders for slippage sensitivity testing, not live exchange L2/L3 order-book feeds.
+- **Single-node SQLite default:** SQLite runs in WAL mode behind the `StorageBackend` protocol; multi-worker high-concurrency deployments can implement an external backend (e.g., Postgres/TimescaleDB) against that boundary.
+- Evaluated on synthetic and operator-supplied datasets; neither autonomous research nor backtest results guarantee future profitability.

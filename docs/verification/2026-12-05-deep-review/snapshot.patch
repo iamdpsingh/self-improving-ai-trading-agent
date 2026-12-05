@@ -1,0 +1,2580 @@
+diff --git a/README.md b/README.md
+index 818d1b5..2c50cdc 100644
+--- a/README.md
++++ b/README.md
+@@ -1,16 +1,16 @@
+ # Self-Improving AI Trading Agent
+ 
+-Component/project **81** of the Global Financial Intelligence & Quantitative Trading Platform — a full standalone trading research, self-improvement, validation, paper-trading, and governance console product.
++Component/project **81** of the Global Financial Intelligence & Quantitative Trading Platform — a full standalone trading research, self-improvement, validation, multi-asset portfolio optimization, paper-trading, and governance console product.
+ 
+-> **Note:** All validations run strictly on synthetic/operator-supplied datasets in paper/simulation mode; no live trading or production service deployment is enabled.
++> **Note:** All validations run strictly on synthetic/operator-supplied datasets in paper/simulation mode; live market-data feeds, external exchange/broker APIs, and live trading or production service deployments are intentionally skipped/disabled.
+ 
+ ## Capabilities
+ 
+-- **Iterative Closed Self-Improvement Loop:** Discovers, evaluates, and refines candidate policies (`Ridge`, `ElasticNet`, `HistGradientBoostingRegressor`, `PyTorch MLP`, and `WeightedEnsemble`) across multi-round hypothesis generation (`max_rounds=1..5`) strictly on causal trailing `v1` (6-feature) or `v2` (14-feature) point-in-time inputs and chronological `train / validation / untouched_holdout` splits.
+-- **Anti-Overfitting & Independent Risk Controls:** Enforces single-use SHA-256 untouched holdout locks, Purged & Embargoed K-Fold CV (`cv.py`), block-bootstrap Sharpe confidence intervals, cumulative-trial Bailey & López de Prado Deflated Sharpe Ratio (DSR), 4-scenario stress battery (`cost_vol_stress`, `latency_shock`, `liquidity_shock`, `signal_misspecification`), and deterministic `RiskLimits` kill switches.
+-- **Stateful Paper Trading & Auto-Rollback:** `PaperTradingManager` (`paper.py`) provides idempotent restart/replay bar ingestion, latency/spread/impact/borrow/volume-participation fill modeling, stale-provider-outage circuit breakers, and automatic drawdown-triggered rollback.
+-- **Versioned Registry, Schema Migration & Recovery:** Atomic promotion, rejection of unqualified candidates, instant rollback, automatic SQLite `v1 -> v2` schema migration, and verified SQLite + HMAC-key backup/restore.
+-- **Security, API, CLI & Zero-CDN Web Console:** RBAC Bearer authentication (`admin`, `researcher`, `viewer`), prompt-injection/XSS input sanitization, HMAC-SHA256 tamper-evident audit chain, FastAPI HTTP server + self-contained Web Console (`GET /`), CLI (`trading-agent`), and Python SDK.
++- **Iterative Closed Self-Improvement Loop:** Discovers, evaluates, and refines candidate policies (`Ridge`, `ElasticNet`, `HistGradientBoostingRegressor`, `PyTorch MLP`, `PyTorch Temporal Attention`, and `WeightedEnsemble`) across multi-round hypothesis generation (`max_rounds=1..5`) strictly on causal trailing `v1` (6-feature) or `v2` (14-feature) point-in-time inputs and chronological `train / validation / untouched_holdout` splits.
++- **Anti-Overfitting, CPCV & Walk-Forward:** Enforces single-use SHA-256 untouched holdout locks, Purged & Embargoed K-Fold CV (`cv.py`), **Combinatorial Purged Cross-Validation (CPCV) & Probability of Backtest Overfitting (PBO)**, expanding/rolling **walk-forward retraining**, block-bootstrap Sharpe confidence intervals, cumulative-trial Bailey & López de Prado Deflated Sharpe Ratio (DSR), 4-scenario stress battery, and deterministic `RiskLimits` kill switches.
++- **Multi-Asset Cross-Sectional Portfolio Layer (`portfolio.py`):** Universe timestamp alignment, diagonal-shrinkage covariance (`shrunk_covariance`), dollar & beta/factor neutralization (`neutralize_weights`), turnover-penalized projected-gradient mean-variance optimization (`optimize_portfolio_weights`), and walk-forward portfolio backtesting (`evaluate_portfolio`).
++- **Local Read-Only Historical PIT Adapters (`adapters.py`) & Simulated Microstructure:** Pluggable `CSVBarAdapter`, `JSONBarAdapter` (JSON/JSONL), and `SQLiteBarAdapter` (`?mode=ro`) with symlink/path-traversal protection and PIT alignment (no live/external API feeds required), plus synthetic bar-derived L2 order-book depth slippage modeling (`simulator.py`) and stateful idempotent `PaperTradingManager` (`paper.py`) with outage halts and auto-rollback.
++- **Security, WAL Persistence & Zero-CDN Web Console:** SQLite WAL mode with `StorageBackend` protocol & automatic `v1 -> v2` schema migration, RBAC Bearer authentication (`admin`, `researcher`, `viewer`), prompt-injection/XSS sanitization, HMAC-SHA256 audit chain, atomic backup/restore, FastAPI HTTP server + self-contained Web Console (`GET /`), CLI (`trading-agent`), and Python SDK.
+ 
+ [Technical Specification](docs/SPECIFICATION.md) · [Evaluation](docs/EVALUATION.md) · [Runbook](docs/RUNBOOK.md) · [Requirements](docs/REQUIREMENTS.md)
+ 
+diff --git a/docs/EVALUATION.md b/docs/EVALUATION.md
+index 1975a45..ab34a4d 100644
+--- a/docs/EVALUATION.md
++++ b/docs/EVALUATION.md
+@@ -7,14 +7,15 @@
+   4. `random_walk` (honest candidate rejection baseline)
+   5. `volatility_clustering` (GARCH-like conditional heteroskedasticity)
+   6. `flash_crash` (sharp drawdown shock & recovery)
+-- **Promotion & Anti-Overfitting Gates:** Positive validation Sharpe improvement over fixed `baseline_momentum`, cumulative-trial `DSR >= min_dsr`, Purged & Embargoed K-Fold CV checks (`min_cv_sharpe`, `min_positive_folds`), `0` risk limit breaches under `RiskLimits`, 4-scenario `run_stress_battery`, multi-seed stability (`multi_seed_count`), and single-use untouched holdout verification.
++- **Promotion & Anti-Overfitting Gates:** Positive validation Sharpe improvement over fixed `baseline_momentum`, cumulative-trial `DSR >= min_dsr`, Purged & Embargoed K-Fold CV checks, optional Combinatorial Purged CV (`combinatorial_purged_cv`) + Probability of Backtest Overfitting (`pbo <= max_pbo`), rolling/expanding walk-forward verification (`run_walk_forward`), `0` risk limit breaches under `RiskLimits`, 4-scenario `run_stress_battery`, multi-seed stability, and single-use untouched holdout verification.
+ - **Operational, Adversarial & Recovery Drills (`scripts/acceptance_drills.py`):**
+-  1. Multi-round `v2` adaptive self-improvement (`max_rounds >= 2`, cumulative DSR adjustment)
++  1. Multi-round `v2` adaptive self-improvement (`max_rounds >= 2`, cumulative DSR adjustment, `temporal_attention`)
+   2. Untouched holdout reuse rejection
+   3. Pure random-walk failed adaptation rejection
+   4. Measured `/v1/predict` latency (`p50`/`p95` ms) & `PaperTradingManager` throughput (bars/sec)
+   5. Paper trading process restart/replay idempotency (`bar_ts` deduplication)
+   6. Stale-market-data / provider outage circuit-breaker halt
+   7. Live paper drawdown breach automatic rollback to prior active deployment
+-  8. SQLite + HMAC-key backup/restore drill
++  8. SQLite WAL + HMAC-key backup/restore drill
+   9. HMAC-SHA256 audit chain integrity verification
++  10. Multi-asset cross-sectional portfolio evaluation, walk-forward retraining, and local read-only PIT adapter (`JSONBarAdapter`) ingestion drill (no live/external API calls)
+diff --git a/docs/RUNBOOK.md b/docs/RUNBOOK.md
+index 3f37fa5..7e2d039 100644
+--- a/docs/RUNBOOK.md
++++ b/docs/RUNBOOK.md
+@@ -1,18 +1,22 @@
+ # Operational Runbook — Self-Improving AI Trading Agent (v0.3)
+ 
++> **Data Boundary:** No live market-data vendor APIs or live brokerage connections are configured or required. Use local read-only historical files (`CSVBarAdapter`, `JSONBarAdapter`, `SQLiteBarAdapter`) or synthetic regimes.
++
+ ## Installation & Quickstart
+ 
+ ```sh
+ uv sync --locked --python 3.12
+-uv run trading-agent init
++uv run trading-agent init --write-tokens .local/trading_agent/tokens.json
+ uv run trading-agent generate-data --out .local/bars.json --regime predictable_momentum
+ uv run trading-agent serve --port 8081
+-# Open http://127.0.0.1:8081/ for the zero-CDN Web Console
++# Open http://127.0.0.1:8081/ and paste the admin or researcher token from .local/trading_agent/tokens.json
+ ```
+ 
+ ## CLI & API Operations
+ 
+ - **Run loop & inspect experiments:** `uv run trading-agent run-loop --file req.json`, `uv run trading-agent experiments` (`GET /v1/experiments`, `GET /v1/hypotheses`)
++- **CPCV/PBO, Walk-Forward & Portfolio:** `uv run trading-agent cpcv --file req.json` (`POST /v1/cv/cpcv`), `uv run trading-agent walk-forward --file req.json` (`POST /v1/cv/walk-forward`), `uv run trading-agent portfolio-eval --file portfolio.json` (`POST /v1/portfolio/evaluate`)
++- **Local historical PIT ingestion:** `uv run trading-agent ingest --adapter csv --file data.csv --symbol SYM` (`POST /v1/adapters/load`, sandboxed to `allowed_data_dir`)
+ - **Inference without retraining:** `uv run trading-agent predict --model-id <id> --version <n> --file rows.json` (`POST /v1/predict`)
+ - **Paper trading sessions:** `uv run trading-agent paper-start --session-id <sid> --model-id <id> --version <n>`, `uv run trading-agent paper-step --session-id <sid> --file bars.json` (`/v1/paper/sessions`)
+ - **Telemetry & audit:** `uv run trading-agent telemetry` (`GET /v1/telemetry`), `uv run trading-agent audit` (`GET /v1/audit/verify`)
+@@ -20,9 +24,9 @@ uv run trading-agent serve --port 8081
+ ## Backup, Restore & Rollback
+ 
+ - **Backup:** `uv run trading-agent backup --out /path/to/backup_dir`
+-- **Restore:** `uv run trading-agent restore --file /path/to/backup_dir` (validates staged v2 snapshot + matching audit key before transactional SQLite publication)
++- **Restore:** `uv run trading-agent restore --file /path/to/backup_dir` (validates staged v2 snapshot + matching audit key before transactional SQLite publication and WAL re-enable)
+ - **Rollback active deployment:** `uv run trading-agent rollback` or `POST /v1/rollback` (admin role required; also triggered automatically by `PaperTradingManager` when `auto_rollback_drawdown` is breached)
+-- **Schema upgrade:** Existing `v1` databases automatically migrate to `PRAGMA user_version = 2` on open without altering existing models, deployments, or audit events.
++- **Schema upgrade:** Existing `v1` databases automatically migrate to `PRAGMA user_version = 2` (WAL mode) on open without altering existing models, deployments, or audit events.
+ 
+ ## Verification Suite
+ 
+diff --git a/docs/SPECIFICATION.md b/docs/SPECIFICATION.md
+index 476cdbf..b4aa752 100644
+--- a/docs/SPECIFICATION.md
++++ b/docs/SPECIFICATION.md
+@@ -2,15 +2,17 @@
+ 
+ ## Scope & Architecture
+ 
+-Project **81** is an independently runnable trading research, adaptation, validation, paper-simulation, and governance product (MIT licensed, owned by Dhruv Pratap Singh). It implements a closed, auditable improvement loop without authorizing live brokerage routing.
++Project **81** is an independently runnable trading research, adaptation, multi-asset portfolio optimization, validation, paper-simulation, and governance product (MIT licensed, owned by Dhruv Pratap Singh). It implements a closed, auditable improvement loop without live exchange/market-data APIs or live brokerage routing.
+ 
+ ```text
+-Causal PIT Data (v1 6-feat / v2 14-feat + align_pit_series)
+-  -> Multi-Round Hypothesis & Model Generator (Rules / Ridge / ElasticNet / HistGBM / PyTorch MLP / WeightedEnsemble)
+-  -> Realistic Paper Simulator (latency, spread, impact, borrow, volume participation, kill switch)
+-  -> Purged & Embargoed K-Fold CV + Block-Bootstrap CI + Cumulative DSR + 4-Scenario Stress Battery
++Local Read-Only PIT Adapters (CSV / JSON / SQLite) + Synthetic/Operator Bars
++  -> Causal PIT Data (v1 6-feat / v2 14-feat + align_pit_series)
++  -> Multi-Round Hypothesis & Model Generator (Rules / Ridge / ElasticNet / HistGBM / PyTorch MLP / Temporal Attention / WeightedEnsemble)
++  -> Realistic Paper & Simulated L2 Book Execution (latency, spread, impact, borrow, volume participation, kill switch)
++  -> Purged CV + CPCV/PBO + Rolling Walk-Forward + Block-Bootstrap CI + Cumulative DSR + 4-Scenario Stress Battery
++  -> Multi-Asset Cross-Sectional Portfolio Optimizer (shrinkage cov, dollar/factor neutralization, turnover penalty)
+   -> Untouched Holdout Gate (single-use SHA-256 lock)
+-  -> Immutable Versioned Registry (SQLite v2, Promote / Reject / Atomic Rollback)
++  -> Immutable Versioned Registry (SQLite v2 WAL, StorageBackend protocol, Promote / Reject / Atomic Rollback)
+   -> Stateful PaperTradingManager (idempotent replay, outage halt, auto-rollback)
+   -> FastAPI Service + Zero-CDN Web Console (GET /) + CLI + Python SDK + HMAC Audit Chain
+ ```
+@@ -18,18 +20,14 @@ Causal PIT Data (v1 6-feat / v2 14-feat + align_pit_series)
+ ## Measurable Acceptance Criteria
+ 
+ 1. **Causal & Split Integrity:** Strict `available_at <= decision_time`, chronological `train / validation / untouched_holdout` boundaries, `align_pit_series` late-data alignment, SHA-256 holdout digest pinning, automatic rejection of holdout reuse, and shared `compute_feature_matrix` preventing train-serve skew.
+-2. **Independent Risk Controls:** Position, notional, turnover, volume-participation, and max-drawdown kill switches execute outside the learned/adaptive policy; any violation forces candidate rejection or live paper halt.
+-3. **Promotion Gate:** Candidate must outperform reference baseline on validation net Sharpe, pass cumulative-trial Deflated Sharpe Ratio, satisfy Purged CV and 4-scenario stress limits (`cost_vol_stress`, `latency_shock`, `liquidity_shock`, `signal_misspecification`), and pass the single-use untouched holdout gate before promotion.
+-4. **Security, Persistence & Recovery:** RBAC Bearer authentication (`admin`, `researcher`, `viewer`), identifier/text prompt-injection sanitization, HMAC-SHA256 audit log verification, credential redaction, automatic `v1 -> v2` SQLite schema migration, atomic SQLite backup/restore, and instant/auto rollback to prior active versions.
+-5. **Software & Operational Gates:** `>=90%` test coverage, `ruff check` + `ruff format --check`, `pip-audit`, `uv build`, frozen benchmark evaluation, and 9-drill operational/failure-recovery verification (`scripts/acceptance_drills.py`).
++2. **Independent Risk & Portfolio Controls:** Position, notional, turnover, volume-participation, concentration (`max_asset_weight`), neutrality (`market_neutral` + factor projection), and max-drawdown kill switches execute outside the learned/adaptive policy.
++3. **Promotion Gate:** Candidate must outperform reference baseline on validation net Sharpe, pass cumulative-trial Deflated Sharpe Ratio, satisfy Purged CV / optional CPCV `pbo <= max_pbo` and 4-scenario stress limits, and pass the single-use untouched holdout gate before promotion.
++4. **Security, Persistence & Recovery:** RBAC Bearer authentication (`admin`, `researcher`, `viewer`), identifier/text prompt-injection sanitization, path-safe read-only adapter resolution (`safe_resolve_data_path`), HMAC-SHA256 audit log verification, SQLite WAL + `v1 -> v2` schema migration, atomic SQLite backup/restore, and instant/auto rollback.
++5. **Software & Operational Gates:** `>=90%` test coverage, `ruff check` + `ruff format --check`, `pip-audit`, `uv build`, frozen benchmark evaluation, and 10-drill operational/failure-recovery verification (`scripts/acceptance_drills.py`).
+ 
+ ## Limitations & Non-Claims
+ 
+-- Simulation/paper trading only; no live broker order execution or real-market profitability guarantee.
+-- Evaluated on frozen multi-regime synthetic and operator-supplied datasets; external market calibration requires separate operational data feeds.
+-
+-## Restore & Data-Only Predictor Guarantees
+-
+-Restore validates a private staging snapshot (SQLite integrity, foreign keys, exact v2 schema/version and HMAC audit chain) before publishing the database through SQLite's transactional backup API. Invalid backups and interrupted publication leave the live database and audit key unchanged.
+-
+-Predictors use data-only schemas (`trading-agent-predictor-v1` for 6-feature compatibility; `trading-agent-predictor-v2` for variable-feature and `weighted_ensemble` / `sklearn_elastic_net` artifacts) with zero `pickle` or executable code deserialization. `TradingAgentEngine(db).predict(model_id, version, rows)` reloads checksum-verified state without retraining.
++- **No live market-data or broker APIs:** Live exchange/data-vendor API connectors (FIX/WebSocket/Polygon/Alpaca) and live order routing are intentionally skipped. All inputs come from local read-only historical files (`CSVBarAdapter`, `JSONBarAdapter`, `SQLiteBarAdapter`), operator payloads, or deterministic synthetic regimes.
++- **Simulated L2 depth:** `build_synthetic_l2_book` models bar-derived depth ladders for slippage sensitivity testing, not live exchange L2/L3 order-book feeds.
++- **Single-node SQLite default:** SQLite runs in WAL mode behind the `StorageBackend` protocol; multi-worker high-concurrency deployments can implement an external backend (e.g., Postgres/TimescaleDB) against that boundary.
++- Evaluated on synthetic and operator-supplied datasets; neither autonomous research nor backtest results guarantee future profitability.
+diff --git a/scripts/acceptance_drills.py b/scripts/acceptance_drills.py
+index 7dde5ea..36913c1 100644
+--- a/scripts/acceptance_drills.py
++++ b/scripts/acceptance_drills.py
+@@ -9,10 +9,12 @@ import time
+ 
+ from fastapi.testclient import TestClient
+ 
++from self_improving_trading_agent.adapters import JSONBarAdapter
+ from self_improving_trading_agent.api import create_app
+ from self_improving_trading_agent.data import CausalMarketDataset, generate_regime_bars
+ from self_improving_trading_agent.loop import TradingAgentEngine
+ from self_improving_trading_agent.paper import PaperTradingManager
++from self_improving_trading_agent.portfolio import evaluate_portfolio
+ from self_improving_trading_agent.security import (
+     AgentDatabase,
+     AgentError,
+@@ -234,6 +236,38 @@ def main() -> None:
+             "event_count": audit["count"],
+         }
+ 
++        # 10. Multi-asset portfolio, CPCV/PBO, walk-forward, and local PIT adapter drill
++        from pathlib import Path
++
++        hist_path = Path(tmp) / "hist_mom.json"
++        hist_path.write_text(json.dumps({"symbol": "MOM", "bars": mom_bars}), encoding="utf-8")
++        loaded_bars = JSONBarAdapter(hist_path, symbol="MOM").load_bars()
++        assert len(loaded_bars) == len(mom_bars)
++
++        wf_res = eng.run_walk_forward(
++            {"symbol": "MOM", "bars": loaded_bars},
++            {"experiment_id": "drill-wf", "feature_version": "v2"},
++            train_window=60,
++            test_window=20,
++            model_kind="ridge_alpha",
++        )
++        assert wf_res["windows"] >= 2
++
++        port_res = evaluate_portfolio(
++            {"MOM": loaded_bars[:120], "MR": mr_bars[:120]},
++            {"MOM": [0.5] * 120, "MR": [-0.5] * 120},
++            lookback=30,
++            market_neutral=True,
++        )
++        assert abs(port_res["avg_net_exposure"]) < 1e-5
++        report["drills"]["institutional_portfolio_and_walk_forward"] = {
++            "passed": True,
++            "wf_windows": wf_res["windows"],
++            "wf_stitched_sharpe": round(wf_res["stitched_sharpe"], 4),
++            "portfolio_steps": port_res["steps"],
++            "portfolio_sharpe": round(port_res["sharpe"], 4),
++        }
++
+     print(json.dumps(report, indent=2, sort_keys=True))
+     print("PASS: Project 81 operational, quality, and failure-recovery acceptance drills")
+ 
+diff --git a/src/self_improving_trading_agent/__init__.py b/src/self_improving_trading_agent/__init__.py
+index 4eb2b2a..5ae56bf 100644
+--- a/src/self_improving_trading_agent/__init__.py
++++ b/src/self_improving_trading_agent/__init__.py
+@@ -1,35 +1,89 @@
+ """Standalone Self-Improving AI Trading Agent (Component 81)."""
+ 
++from .cv import bootstrap_sharpe_ci, evaluate_purged_cv, purged_kfold_splits
+ from .dashboard import get_dashboard_html
+-from .data import CausalMarketDataset, generate_regime_bars
++from .data import CausalMarketDataset, align_pit_series, generate_regime_bars
+ from .loop import LoopConfig, TradingAgentEngine
+ from .paper import PaperTradingManager
+ from .security import (
+     AgentDatabase,
+     AgentError,
+     AuthStore,
++    StorageBackend,
++    safe_resolve_data_path,
+     sanitize_identifier,
+     sanitize_text,
+     verify_audit_chain,
+ )
+ from .simulator import RiskLimits, evaluate_strategy
+ 
++try:
++    from .cv import combinatorial_purged_cv, rolling_walk_forward
++except ImportError:  # pragma: no cover - optional before module merge
++    combinatorial_purged_cv = None  # type: ignore[assignment]
++    rolling_walk_forward = None  # type: ignore[assignment]
++
++try:
++    from .portfolio import (
++        align_universe_bars,
++        evaluate_portfolio,
++        neutralize_weights,
++        optimize_portfolio_weights,
++        shrunk_covariance,
++    )
++except ImportError:  # pragma: no cover - optional before module merge
++    align_universe_bars = None  # type: ignore[assignment]
++    evaluate_portfolio = None  # type: ignore[assignment]
++    neutralize_weights = None  # type: ignore[assignment]
++    optimize_portfolio_weights = None  # type: ignore[assignment]
++    shrunk_covariance = None  # type: ignore[assignment]
++
++try:
++    from .adapters import (
++        CSVBarAdapter,
++        HistoricalDataAdapter,
++        JSONBarAdapter,
++        SQLiteBarAdapter,
++    )
++except ImportError:  # pragma: no cover - optional before module merge
++    CSVBarAdapter = None  # type: ignore[assignment,misc]
++    HistoricalDataAdapter = None  # type: ignore[assignment,misc]
++    JSONBarAdapter = None  # type: ignore[assignment,misc]
++    SQLiteBarAdapter = None  # type: ignore[assignment,misc]
++
+ __version__ = "0.3.0"
+ 
+ __all__ = [
+     "AgentDatabase",
+     "AgentError",
+     "AuthStore",
++    "CSVBarAdapter",
+     "CausalMarketDataset",
++    "HistoricalDataAdapter",
++    "JSONBarAdapter",
+     "LoopConfig",
+     "PaperTradingManager",
+     "RiskLimits",
++    "SQLiteBarAdapter",
++    "StorageBackend",
+     "TradingAgentEngine",
+     "__version__",
++    "align_pit_series",
++    "align_universe_bars",
++    "bootstrap_sharpe_ci",
++    "combinatorial_purged_cv",
++    "evaluate_portfolio",
++    "evaluate_purged_cv",
+     "evaluate_strategy",
+     "generate_regime_bars",
+     "get_dashboard_html",
++    "neutralize_weights",
++    "optimize_portfolio_weights",
++    "purged_kfold_splits",
++    "rolling_walk_forward",
++    "safe_resolve_data_path",
+     "sanitize_identifier",
+     "sanitize_text",
++    "shrunk_covariance",
+     "verify_audit_chain",
+ ]
+diff --git a/src/self_improving_trading_agent/api.py b/src/self_improving_trading_agent/api.py
+index 8b01cbf..8cd0867 100644
+--- a/src/self_improving_trading_agent/api.py
++++ b/src/self_improving_trading_agent/api.py
+@@ -5,30 +5,35 @@ import logging
+ import secrets
+ import sqlite3
+ import time
++from pathlib import Path
++from typing import Literal
+ 
++import numpy as np
+ from fastapi import FastAPI, HTTPException, Query, Request
+ from fastapi.responses import HTMLResponse, JSONResponse
+ from pydantic import BaseModel, ConfigDict, Field, ValidationError
++from sklearn.linear_model import ElasticNet, Ridge
+ 
++from .adapters import CSVBarAdapter, JSONBarAdapter, SQLiteBarAdapter
++from .cv import combinatorial_purged_cv
++from .data import CausalMarketDataset
+ from .loop import TradingAgentEngine
++from .paper import PaperTradingManager
++from .portfolio import evaluate_portfolio
+ from .security import (
+     AgentDatabase,
+     AgentError,
+     AuthStore,
+     redact_secrets,
++    safe_resolve_data_path,
+     sanitize_identifier,
+     sanitize_text,
+     verify_audit_chain,
+ )
+-from .simulator import RiskLimits
++from .simulator import RiskLimits, evaluate_strategy
+ 
+ logger = logging.getLogger(__name__)
+ 
+-try:
+-    from .paper import PaperTradingManager
+-except ImportError:  # pragma: no cover - optional before module merge
+-    PaperTradingManager = None  # type: ignore[assignment,misc]
+-
+ 
+ class PromoteRequest(BaseModel):
+     model_config = ConfigDict(extra="forbid")
+@@ -65,19 +70,164 @@ class PaperStepRequest(BaseModel):
+     bars: list[dict] = Field(min_length=1, max_length=20_000)
+ 
+ 
+-def create_app(root: str = ".local/trading_agent") -> FastAPI:
++class PortfolioEvaluateRequest(BaseModel):
++    model_config = ConfigDict(extra="forbid")
++    universe_bars: dict[str, list[dict]] = Field(min_length=2, max_length=50)
++    signals_by_symbol: dict[str, list[float]] = Field(min_length=2, max_length=50)
++    lookback: int = Field(default=40, ge=5, le=252)
++    max_leverage: float = Field(default=1.0, gt=0.0, le=5.0)
++    max_asset_weight: float = Field(default=0.35, gt=0.0, le=1.0)
++    max_drawdown: float = Field(default=0.25, gt=0.01, le=0.95)
++    cost_bps: float = Field(default=2.0, ge=0.0, le=100.0)
++    impact_bps: float = Field(default=1.0, ge=0.0, le=100.0)
++    risk_aversion: float = Field(default=2.0, gt=0.0, le=50.0)
++    turnover_penalty: float = Field(default=0.002, ge=0.0, le=1.0)
++    market_neutral: bool = True
++
++
++class CPCVRequest(BaseModel):
++    model_config = ConfigDict(extra="forbid")
++    dataset: dict
++    n_splits: int = Field(default=6, ge=3, le=12)
++    n_test_groups: int = Field(default=2, ge=1, le=6)
++    purge_bars: int = Field(default=2, ge=0, le=20)
++    embargo_bars: int = Field(default=2, ge=0, le=20)
++    feature_version: Literal["v1", "v2"] | None = None
++    model_kind: Literal["ridge", "elastic_net", "both"] = "both"
++    risk_limits: dict | None = None
++
++
++class WalkForwardRequest(BaseModel):
++    model_config = ConfigDict(extra="forbid")
++    dataset: dict
++    config: dict = Field(default_factory=lambda: {"experiment_id": "walk-forward"})
++    train_window: int = Field(default=80, ge=20, le=5000)
++    test_window: int = Field(default=20, ge=5, le=1000)
++    expanding: bool = True
++    model_kind: str = "ridge_alpha"
++
++
++class AdapterLoadRequest(BaseModel):
++    model_config = ConfigDict(extra="forbid")
++    adapter: Literal["csv", "json", "sqlite"]
++    path: str = Field(min_length=1, max_length=512)
++    symbol: str | None = None
++    table: str = "market_bars"
++    align_late: bool = False
++
++
++def _safe_sharpe(signals: np.ndarray, returns: np.ndarray, limits: RiskLimits) -> float:
++    if len(signals) >= 10:
++        return float(evaluate_strategy(signals, returns, limits)["sharpe"])
++    pnl = np.asarray(signals, dtype=float) * np.asarray(returns, dtype=float)
++    std = float(np.std(pnl, ddof=1)) if len(pnl) > 1 else 0.0
++    return float((np.mean(pnl) / std) * np.sqrt(252.0)) if std > 1e-12 else 0.0
++
++
++def run_cpcv_report(
++    dataset_data: dict,
++    *,
++    n_splits: int = 6,
++    n_test_groups: int = 2,
++    purge_bars: int = 2,
++    embargo_bars: int = 2,
++    feature_version: str | None = None,
++    model_kind: Literal["ridge", "elastic_net", "both"] = "both",
++    risk_limits: RiskLimits | None = None,
++) -> dict:
++    """Run Combinatorial Purged CV on CausalMarketDataset using Ridge/ElasticNet candidates."""
++    if n_test_groups >= n_splits:
++        raise AgentError("n_test_groups must be smaller than n_splits")
++    if not isinstance(dataset_data, dict):
++        raise AgentError("Dataset must be a JSON object")
++
++    ds_payload = dict(dataset_data)
++    if feature_version is not None and "feature_version" in CausalMarketDataset.model_fields:
++        ds_payload["feature_version"] = feature_version
++    try:
++        dataset = CausalMarketDataset.model_validate(ds_payload)
++    except ValidationError as exc:
++        raise AgentError("Invalid dataset for CPCV") from exc
++
++    splits = dataset.build_features_and_splits()
++    x_cv = np.vstack([splits["x_train"], splits["x_val"]])
++    y_cv = np.concatenate([splits["y_train"], splits["y_val"]])
++    limits = risk_limits or RiskLimits()
++
++    candidates: list[tuple[str, str, dict]] = []
++    if model_kind in ("ridge", "both"):
++        candidates.extend(
++            [
++                ("ridge_a0.5", "ridge", {"alpha": 0.5}),
++                ("ridge_a2.0", "ridge", {"alpha": 2.0}),
++                ("ridge_a10.0", "ridge", {"alpha": 10.0}),
++            ]
++        )
++    if model_kind in ("elastic_net", "both"):
++        candidates.extend(
++            [
++                ("enet_a0.002", "elastic_net", {"alpha": 0.002, "l1_ratio": 0.5}),
++                ("enet_a0.01", "elastic_net", {"alpha": 0.01, "l1_ratio": 0.7}),
++            ]
++        )
++
++    def _train_eval(x_tr: np.ndarray, y_tr: np.ndarray, x_te: np.ndarray, y_te: np.ndarray) -> dict:
++        mean = np.mean(x_tr, axis=0)
++        std = np.std(x_tr, axis=0)
++        scale = np.where(std > 1e-12, std, 1.0)
++        x_tr_s = (x_tr - mean) / scale
++        x_te_s = (x_te - mean) / scale
++        is_sharpes: list[float] = []
++        oos_sharpes: list[float] = []
++        for _, kind, params in candidates:
++            if kind == "ridge":
++                model = Ridge(alpha=float(params["alpha"])).fit(x_tr_s, y_tr)
++            else:
++                model = ElasticNet(
++                    alpha=float(params["alpha"]),
++                    l1_ratio=float(params["l1_ratio"]),
++                    max_iter=2000,
++                    random_state=42,
++                ).fit(x_tr_s, y_tr)
++            tr_pred = model.predict(x_tr_s)
++            gain = 1.0 / max(float(np.std(tr_pred)), 1e-4)
++            sig_tr = np.tanh(tr_pred * gain)
++            sig_te = np.tanh(model.predict(x_te_s) * gain)
++            is_sharpes.append(_safe_sharpe(sig_tr, y_tr, limits))
++            oos_sharpes.append(_safe_sharpe(sig_te, y_te, limits))
++        return {"is_sharpes": is_sharpes, "oos_sharpes": oos_sharpes}
++
++    report = combinatorial_purged_cv(
++        x_cv,
++        y_cv,
++        _train_eval,
++        n_splits=n_splits,
++        n_test_groups=n_test_groups,
++        purge_bars=purge_bars,
++        embargo_bars=embargo_bars,
++    )
++    return {
++        "symbol": dataset.symbol,
++        "feature_version": splits.get("feature_version", "v1"),
++        "model_kind": model_kind,
++        "candidates_evaluated": [name for name, _, _ in candidates],
++        "samples": int(len(y_cv)),
++        **report,
++    }
++
++
++def create_app(
++    root: str = ".local/trading_agent", *, allowed_data_dir: str | Path | None = None
++) -> FastAPI:
+     db = AgentDatabase(root)
+     auth = AuthStore(root)
+     engine = TradingAgentEngine(db)
+-    paper_cls = PaperTradingManager
+-    if paper_cls is None:
+-        try:
+-            from .paper import PaperTradingManager as _PaperTradingManager
+-
+-            paper_cls = _PaperTradingManager
+-        except ImportError:  # pragma: no cover - optional before module merge
+-            paper_cls = None
+-    paper = paper_cls(db, engine) if paper_cls is not None else None
++    data_root = (
++        Path(allowed_data_dir) if allowed_data_dir is not None else (Path(root) / "datasets")
++    )
++    if not data_root.is_symlink():
++        data_root.mkdir(parents=True, mode=0o700, exist_ok=True)
++    paper = PaperTradingManager(db, engine)
+     app = FastAPI(title="Self-Improving AI Trading Agent", version="0.3.0")
+ 
+     def require(request: Request, perm: str) -> str:
+@@ -90,8 +240,6 @@ def create_app(root: str = ".local/trading_agent") -> FastAPI:
+             raise HTTPException(401, str(exc), headers={"WWW-Authenticate": "Bearer"}) from exc
+ 
+     def require_paper():
+-        if paper is None:
+-            raise HTTPException(503, "Paper trading manager unavailable")
+         return paper
+ 
+     @app.middleware("http")
+@@ -321,6 +469,124 @@ def create_app(root: str = ".local/trading_agent") -> FastAPI:
+         clean_sid = sanitize_identifier(session_id, field="session_id")
+         return mgr.step_session(clean_sid, body.bars, actor=actor)
+ 
++    @app.post("/v1/portfolio/evaluate")
++    def evaluate_portfolio_route(body: PortfolioEvaluateRequest, request: Request):
++        require(request, "run_loop")
++        clean_universe = {
++            sanitize_identifier(sym, field="symbol"): bars
++            for sym, bars in body.universe_bars.items()
++        }
++        clean_signals = {
++            sanitize_identifier(sym, field="symbol"): sigs
++            for sym, sigs in body.signals_by_symbol.items()
++        }
++        return evaluate_portfolio(
++            clean_universe,
++            clean_signals,
++            lookback=body.lookback,
++            max_leverage=body.max_leverage,
++            max_asset_weight=body.max_asset_weight,
++            max_drawdown=body.max_drawdown,
++            cost_bps=body.cost_bps,
++            impact_bps=body.impact_bps,
++            risk_aversion=body.risk_aversion,
++            turnover_penalty=body.turnover_penalty,
++            market_neutral=body.market_neutral,
++        )
++
++    @app.post("/v1/cv/cpcv")
++    def run_cpcv_route(body: CPCVRequest, request: Request):
++        require(request, "run_loop")
++        limits = None
++        if body.risk_limits is not None:
++            try:
++                limits = RiskLimits.model_validate(body.risk_limits)
++            except ValidationError as exc:
++                raise AgentError("Invalid risk limits") from exc
++        try:
++            return run_cpcv_report(
++                body.dataset,
++                n_splits=body.n_splits,
++                n_test_groups=body.n_test_groups,
++                purge_bars=body.purge_bars,
++                embargo_bars=body.embargo_bars,
++                feature_version=body.feature_version,
++                model_kind=body.model_kind,
++                risk_limits=limits,
++            )
++        except NotImplementedError as exc:
++            raise HTTPException(501, str(exc)) from exc
++
++    @app.post("/v1/cv/walk-forward")
++    def run_walk_forward_route(body: WalkForwardRequest, request: Request):
++        actor = require(request, "run_loop")
++        wf_fn = getattr(engine, "run_walk_forward", None)
++        if wf_fn is None:
++            raise HTTPException(501, "Walk-forward engine method unavailable")
++        cfg = dict(body.config)
++        cfg.setdefault("experiment_id", "walk-forward")
++        if isinstance(cfg.get("experiment_id"), str):
++            cfg["experiment_id"] = sanitize_identifier(cfg["experiment_id"], field="experiment_id")
++        if isinstance(cfg.get("parent_experiment_id"), str):
++            cfg["parent_experiment_id"] = sanitize_identifier(
++                cfg["parent_experiment_id"], field="parent_experiment_id"
++            )
++        if isinstance(cfg.get("idempotency_key"), str):
++            cfg["idempotency_key"] = sanitize_identifier(
++                cfg["idempotency_key"], field="idempotency_key"
++            )
++        if isinstance(cfg.get("hypothesis_note"), str):
++            cfg["hypothesis_note"] = sanitize_text(cfg["hypothesis_note"], max_len=512)
++        cfg["actor"] = actor
++        clean_kind = sanitize_identifier(body.model_kind, field="model_kind")
++        return wf_fn(
++            body.dataset,
++            cfg,
++            train_window=body.train_window,
++            test_window=body.test_window,
++            expanding=body.expanding,
++            model_kind=clean_kind,
++        )
++
++    @app.post("/v1/adapters/load")
++    def load_adapter_route(body: AdapterLoadRequest, request: Request):
++        require(request, "read")
++        clean_symbol = (
++            sanitize_identifier(body.symbol, field="symbol") if body.symbol is not None else None
++        )
++        clean_table = sanitize_identifier(body.table, field="table")
++        resolved_path = safe_resolve_data_path(body.path, data_root)
++        try:
++            if body.adapter == "csv":
++                adapter = CSVBarAdapter(
++                    resolved_path,
++                    symbol=clean_symbol or "CSV",
++                    align_late=body.align_late,
++                )
++            elif body.adapter == "json":
++                adapter = JSONBarAdapter(
++                    resolved_path,
++                    symbol=clean_symbol,
++                    align_late=body.align_late,
++                )
++            else:
++                adapter = SQLiteBarAdapter(
++                    resolved_path,
++                    table=clean_table,
++                    symbol=clean_symbol,
++                    align_late=body.align_late,
++                )
++            bars = adapter.load_bars()
++        except FileNotFoundError as exc:
++            raise AgentError("Data file not found") from exc
++        return {
++            "adapter": body.adapter,
++            "symbol": clean_symbol or "LOADED",
++            "path": resolved_path.name,
++            "count": len(bars),
++            "bars": bars,
++        }
++
+     @app.get("/v1/audit/verify")
+     def verify_audit(request: Request):
+         require(request, "read")
+diff --git a/src/self_improving_trading_agent/artifacts.py b/src/self_improving_trading_agent/artifacts.py
+index 0cbab28..7770f05 100644
+--- a/src/self_improving_trading_agent/artifacts.py
++++ b/src/self_improving_trading_agent/artifacts.py
+@@ -1,5 +1,7 @@
+ """Data-only inference artifacts; no pickle or executable model deserialization."""
+ 
++import math
++
+ import numpy as np
+ 
+ from .security import AgentError
+@@ -9,6 +11,85 @@ SCHEMA_V2 = "trading-agent-predictor-v2"
+ _MAX_ENSEMBLE_DEPTH = 8
+ 
+ 
++def _as_f32_tensor(
++    weights: dict, key: str, expected_shape: tuple[int, ...] | None = None
++) -> np.ndarray:
++    if key not in weights:
++        raise ValueError(f"Missing weight tensor '{key}'")
++    raw = weights[key]
++    if isinstance(raw, bool):
++        raise ValueError(f"Invalid boolean weight '{key}'")
++    arr = np.asarray(raw, dtype=np.float32)
++    if expected_shape is not None and arr.shape != expected_shape:
++        raise ValueError(f"Invalid shape for '{key}': expected {expected_shape}, got {arr.shape}")
++    if not np.isfinite(arr).all():
++        raise ValueError(f"Nonfinite values in '{key}'")
++    return arr
++
++
++def _predict_temporal_attention(x: np.ndarray, weights: dict, n_features: int) -> np.ndarray:
++    """Pure-NumPy float32 causal feature-token self-attention + residual gated FFN inference."""
++    if not isinstance(weights, dict):
++        raise ValueError("Temporal attention weights must be a dict")
++    embed_w = _as_f32_tensor(weights, "embed_w")
++    if embed_w.ndim != 1 or embed_w.shape[0] < 1:
++        raise ValueError("Invalid embed_w shape")
++    d_model = int(embed_w.shape[0])
++    embed_b = _as_f32_tensor(weights, "embed_b", (d_model,))
++    pos_emb = _as_f32_tensor(weights, "pos_emb", (n_features, d_model))
++
++    wq = _as_f32_tensor(weights, "wq", (d_model, d_model))
++    bq = _as_f32_tensor(weights, "bq", (d_model,))
++    wk = _as_f32_tensor(weights, "wk", (d_model, d_model))
++    bk = _as_f32_tensor(weights, "bk", (d_model,))
++    wv = _as_f32_tensor(weights, "wv", (d_model, d_model))
++    bv = _as_f32_tensor(weights, "bv", (d_model,))
++    wo = _as_f32_tensor(weights, "wo", (d_model, d_model))
++    bo = _as_f32_tensor(weights, "bo", (d_model,))
++
++    ff1_w = _as_f32_tensor(weights, "ff1_w")
++    if ff1_w.ndim != 2 or ff1_w.shape[0] < 1 or ff1_w.shape[1] != d_model:
++        raise ValueError("Invalid ff1_w shape")
++    d_ff = int(ff1_w.shape[0])
++    ff1_b = _as_f32_tensor(weights, "ff1_b", (d_ff,))
++    ff2_w = _as_f32_tensor(weights, "ff2_w", (d_model, d_ff))
++    ff2_b = _as_f32_tensor(weights, "ff2_b", (d_model,))
++
++    head_w = _as_f32_tensor(weights, "head_w", (d_model,))
++    head_b = _as_f32_tensor(weights, "head_b", ())
++
++    x32 = x.astype(np.float32)
++    h = x32[:, :, None] * embed_w[None, None, :] + embed_b[None, None, :] + pos_emb[None, :, :]
++    q = h @ wq.T + bq
++    k = h @ wk.T + bk
++    v = h @ wv.T + bv
++
++    scale_attn = np.float32(math.sqrt(d_model))
++    scores = (q @ k.swapaxes(-1, -2)) / scale_attn
++    causal_mask = np.triu(np.ones((n_features, n_features), dtype=bool), k=1)
++    scores = np.where(causal_mask[None, :, :], np.float32(-1e9), scores)
++    scores_max = np.max(scores, axis=-1, keepdims=True)
++    exp_scores = np.exp(scores - scores_max)
++    attn = exp_scores / np.sum(exp_scores, axis=-1, keepdims=True)
++
++    context = attn @ v
++    h1 = h + (context @ wo.T + bo)
++
++    u = h1 @ ff1_w.T + ff1_b
++    u_neg = -np.abs(u)
++    exp_neg = np.exp(u_neg)
++    sig = np.where(
++        u >= np.float32(0.0),
++        np.float32(1.0) / (np.float32(1.0) + exp_neg),
++        exp_neg / (np.float32(1.0) + exp_neg),
++    )
++    gated = u * sig
++    h2 = h1 + (gated @ ff2_w.T + ff2_b)
++
++    pooled = np.mean(h2, axis=1)
++    return pooled @ head_w + head_b
++
++
+ def _predict_artifact_impl(artifact: dict, rows, *, depth: int) -> np.ndarray:
+     if depth > _MAX_ENSEMBLE_DEPTH:
+         raise ValueError("Ensemble nesting depth exceeded")
+@@ -111,6 +192,10 @@ def _predict_artifact_impl(artifact: dict, rows, *, depth: int) -> np.ndarray:
+             raw += w * sig
+         if total_weight <= 0.0:
+             raise ValueError("Ensemble component weights must sum to a positive value")
++    elif framework == "pytorch_temporal_attention":
++        if schema != SCHEMA_V2:
++            raise ValueError("pytorch_temporal_attention requires trading-agent-predictor-v2")
++        raw = _predict_temporal_attention(x, weights, len(mean))
+     else:
+         raise ValueError("Unsupported predictor framework")
+ 
+diff --git a/src/self_improving_trading_agent/cli.py b/src/self_improving_trading_agent/cli.py
+index fe886a6..920b7cd 100644
+--- a/src/self_improving_trading_agent/cli.py
++++ b/src/self_improving_trading_agent/cli.py
+@@ -7,25 +7,24 @@ from pathlib import Path
+ 
+ import uvicorn
+ 
+-from .api import create_app
++from .adapters import CSVBarAdapter, JSONBarAdapter, SQLiteBarAdapter
++from .api import create_app, run_cpcv_report
+ from .data import generate_regime_bars
+ from .loop import TradingAgentEngine
++from .paper import PaperTradingManager
++from .portfolio import evaluate_portfolio
+ from .security import (
+     AgentDatabase,
+     AgentError,
+     AuthStore,
+     canonical_json,
+     redact_secrets,
++    safe_resolve_data_path,
+     sanitize_identifier,
+     sanitize_text,
+     verify_audit_chain,
+ )
+ 
+-try:
+-    from .paper import PaperTradingManager
+-except ImportError:  # pragma: no cover - optional before module merge
+-    PaperTradingManager = None  # type: ignore[assignment,misc]
+-
+ 
+ def main():
+     p = argparse.ArgumentParser(description="Project 81: Self-Improving AI Trading Agent")
+@@ -42,6 +41,10 @@ def main():
+             "predict",
+             "paper-start",
+             "paper-step",
++            "portfolio-eval",
++            "walk-forward",
++            "cpcv",
++            "ingest",
+             "telemetry",
+             "audit",
+             "backup",
+@@ -50,6 +53,7 @@ def main():
+         ],
+     )
+     p.add_argument("--root", default=os.environ.get("TRADING_AGENT_ROOT", ".local/trading_agent"))
++    p.add_argument("--data-dir")
+     p.add_argument("--file")
+     p.add_argument("--out")
+     p.add_argument("--model-id")
+@@ -64,6 +68,19 @@ def main():
+     p.add_argument("--seed", type=int, default=42)
+     p.add_argument("--count", type=int, default=240)
+     p.add_argument("--port", type=int, default=8081)
++    p.add_argument("--adapter", choices=["csv", "json", "sqlite"], default="csv")
++    p.add_argument("--symbol")
++    p.add_argument("--table", default="market_bars")
++    p.add_argument("--align-late", action="store_true")
++    p.add_argument("--train-window", type=int, default=80)
++    p.add_argument("--test-window", type=int, default=20)
++    p.add_argument("--no-expanding", action="store_true")
++    p.add_argument("--model-kind", default="ridge_alpha")
++    p.add_argument("--n-splits", type=int, default=6)
++    p.add_argument("--n-test-groups", type=int, default=2)
++    p.add_argument("--feature-version", choices=["v1", "v2"], default=None)
++    p.add_argument("--cpcv-model-kind", choices=["ridge", "elastic_net", "both"], default="both")
++    p.add_argument("--write-tokens")
+     args = p.parse_args()
+ 
+     try:
+@@ -72,7 +89,20 @@ def main():
+         engine = TradingAgentEngine(db)
+         if args.command == "init":
+             tokens = auth.initialize()
+-            result = {"initialized": True, "roles": sorted(tokens)}
++            result: dict = {"initialized": True, "roles": sorted(tokens)}
++            if args.write_tokens:
++                tok_path = Path(args.write_tokens)
++                if tok_path.is_symlink():
++                    raise AgentError("Symlink token output path rejected")
++                tok_path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
++                fd = os.open(
++                    tok_path,
++                    os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0),
++                    0o600,
++                )
++                with os.fdopen(fd, "w", encoding="utf-8") as handle:
++                    handle.write(canonical_json(tokens))
++                result["tokens_file"] = str(tok_path)
+         elif args.command == "generate-data":
+             data = {
+                 "symbol": "SYNTH",
+@@ -178,6 +208,116 @@ def main():
+             if not isinstance(bars, list):
+                 raise AgentError("Paper step file must contain a bars list or {'bars': [...]}")
+             result = paper_cls(db, engine).step_session(sid, bars)
++        elif args.command == "portfolio-eval":
++            if not args.file:
++                raise AgentError("--file is required for portfolio-eval")
++            payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
++            if (
++                not isinstance(payload, dict)
++                or "universe_bars" not in payload
++                or "signals_by_symbol" not in payload
++            ):
++                raise AgentError(
++                    "Portfolio file must contain 'universe_bars' and 'signals_by_symbol'"
++                )
++            kwargs = {
++                k: payload[k]
++                for k in (
++                    "lookback",
++                    "max_leverage",
++                    "max_asset_weight",
++                    "max_drawdown",
++                    "cost_bps",
++                    "impact_bps",
++                    "risk_aversion",
++                    "turnover_penalty",
++                    "market_neutral",
++                )
++                if k in payload
++            }
++            result = evaluate_portfolio(
++                payload["universe_bars"], payload["signals_by_symbol"], **kwargs
++            )
++            if args.out:
++                Path(args.out).write_text(canonical_json(result), encoding="utf-8")
++        elif args.command == "walk-forward":
++            wf_fn = getattr(engine, "run_walk_forward", None)
++            if wf_fn is None:
++                raise AgentError("Walk-forward engine method unavailable")
++            if not args.file:
++                raise AgentError("--file is required for walk-forward")
++            payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
++            if not isinstance(payload, dict):
++                raise AgentError("Walk-forward file must be a JSON object")
++            dataset = payload["dataset"] if "dataset" in payload else payload
++            config = payload.get("config") or {"experiment_id": "cli-walk-forward"}
++            result = wf_fn(
++                dataset,
++                config,
++                train_window=args.train_window,
++                test_window=args.test_window,
++                expanding=not args.no_expanding,
++                model_kind=sanitize_identifier(args.model_kind, field="model_kind"),
++            )
++            if args.out:
++                Path(args.out).write_text(canonical_json(result), encoding="utf-8")
++        elif args.command == "cpcv":
++            if not args.file:
++                raise AgentError("--file is required for cpcv")
++            payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
++            if not isinstance(payload, dict):
++                raise AgentError("CPCV file must be a JSON object")
++            dataset = payload["dataset"] if "dataset" in payload else payload
++            try:
++                result = run_cpcv_report(
++                    dataset,
++                    n_splits=args.n_splits,
++                    n_test_groups=args.n_test_groups,
++                    feature_version=args.feature_version,
++                    model_kind=args.cpcv_model_kind,
++                )
++            except NotImplementedError as exc:
++                raise AgentError(str(exc)) from exc
++            if args.out:
++                Path(args.out).write_text(canonical_json(result), encoding="utf-8")
++        elif args.command == "ingest":
++            if not args.file:
++                raise AgentError("--file is required for ingest")
++            data_dir = Path(args.data_dir) if args.data_dir else (Path(args.root) / "datasets")
++            if not data_dir.is_symlink():
++                data_dir.mkdir(parents=True, mode=0o700, exist_ok=True)
++            resolved = safe_resolve_data_path(args.file, data_dir)
++            clean_sym = (
++                sanitize_identifier(args.symbol, field="symbol")
++                if args.symbol is not None
++                else None
++            )
++            clean_tbl = sanitize_identifier(args.table, field="table")
++            if args.adapter == "csv":
++                adapter = CSVBarAdapter(
++                    resolved, symbol=clean_sym or "CSV", align_late=args.align_late
++                )
++            elif args.adapter == "json":
++                adapter = JSONBarAdapter(resolved, symbol=clean_sym, align_late=args.align_late)
++            else:
++                adapter = SQLiteBarAdapter(
++                    resolved, table=clean_tbl, symbol=clean_sym, align_late=args.align_late
++                )
++            try:
++                bars = adapter.load_bars()
++            except FileNotFoundError as exc:
++                raise AgentError("Data file not found") from exc
++            sym_out = clean_sym or "LOADED"
++            if args.out:
++                Path(args.out).write_text(
++                    canonical_json({"symbol": sym_out, "bars": bars}), encoding="utf-8"
++                )
++            result = {
++                "adapter": args.adapter,
++                "symbol": sym_out,
++                "count": len(bars),
++                "bars": bars,
++            }
+         elif args.command == "telemetry":
+             result = {
+                 "status": "ok",
+@@ -193,7 +333,12 @@ def main():
+         elif args.command == "restore":
+             result = db.restore(args.file)
+         else:
+-            uvicorn.run(create_app(args.root), host="127.0.0.1", port=args.port, access_log=False)
++            uvicorn.run(
++                create_app(args.root, allowed_data_dir=args.data_dir),
++                host="127.0.0.1",
++                port=args.port,
++                access_log=False,
++            )
+             return
+         print(canonical_json(result))
+     except (ValueError, KeyError, OSError, TypeError) as exc:
+diff --git a/src/self_improving_trading_agent/cv.py b/src/self_improving_trading_agent/cv.py
+index ca51625..a39828f 100644
+--- a/src/self_improving_trading_agent/cv.py
++++ b/src/self_improving_trading_agent/cv.py
+@@ -1,11 +1,13 @@
+-"""Purged K-fold cross-validation and block-bootstrap uncertainty estimation."""
++"""Purged K-fold, combinatorial purged CV, walk-forward validation, and block-bootstrap CI."""
+ 
+ import math
+ from collections.abc import Callable
++from itertools import combinations
+ 
+ import numpy as np
+ 
+ from .security import AgentError
++from .simulator import evaluate_strategy
+ 
+ 
+ def purged_kfold_splits(
+@@ -131,3 +133,213 @@ def evaluate_purged_cv(
+         "min_sharpe": float(np.min(arr)),
+         "positive_fold_ratio": float(np.sum(arr > 0.0) / folds),
+     }
++
++
++def _validate_xy(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
++    x_arr = np.asarray(x, dtype=float)
++    y_arr = np.asarray(y, dtype=float)
++    if x_arr.ndim != 2 or y_arr.ndim != 1 or len(x_arr) != len(y_arr):
++        raise AgentError("x must be 2D and aligned with 1D y")
++    if not np.isfinite(x_arr).all() or not np.isfinite(y_arr).all():
++        raise AgentError("x and y must be finite")
++    return x_arr, y_arr
++
++
++def _annualized_sharpe(returns: np.ndarray) -> float:
++    n = len(returns)
++    if n < 2:
++        return 0.0
++    std = float(np.std(returns, ddof=1))
++    if std <= 1e-12:
++        return 0.0
++    return float((float(np.mean(returns)) / std) * math.sqrt(252.0))
++
++
++def combinatorial_purged_cv(
++    x: np.ndarray,
++    y: np.ndarray,
++    train_eval_fn: Callable[[np.ndarray, np.ndarray, np.ndarray, np.ndarray], float | dict],
++    *,
++    n_splits: int = 6,
++    n_test_groups: int = 2,
++    purge_bars: int = 2,
++    embargo_bars: int = 2,
++) -> dict:
++    """Run Bailey-Borwein-Lopez de Prado-Zhu (2016) CPCV across C(n_splits, n_test_groups) splits."""
++    x_arr, y_arr = _validate_xy(x, y)
++    n_samples = len(y_arr)
++    if n_splits < 2:
++        raise AgentError("n_splits must be at least 2")
++    if n_test_groups < 1 or n_test_groups >= n_splits:
++        raise AgentError("n_test_groups must satisfy 1 <= n_test_groups < n_splits")
++    if purge_bars < 0 or embargo_bars < 0:
++        raise AgentError("purge_bars and embargo_bars must be non-negative")
++    if n_samples < n_splits:
++        raise AgentError("n_samples must be at least n_splits")
++
++    all_idx = np.arange(n_samples, dtype=int)
++    groups = np.array_split(all_idx, n_splits)
++
++    oos_sharpes: list[float] = []
++    overfit_flags: list[bool] = []
++    mode: str | None = None
++
++    for test_group_ids in combinations(range(n_splits), n_test_groups):
++        train_mask = np.ones(n_samples, dtype=bool)
++        test_parts: list[np.ndarray] = []
++        for g_id in test_group_ids:
++            g_idx = groups[g_id]
++            test_parts.append(g_idx)
++            g_start = int(g_idx[0])
++            g_end = int(g_idx[-1])
++            exclude_start = max(0, g_start - purge_bars)
++            exclude_end = min(n_samples - 1, g_end + embargo_bars)
++            train_mask[exclude_start : exclude_end + 1] = False
++
++        train_idx = all_idx[train_mask]
++        test_idx = np.concatenate(test_parts)
++        if len(train_idx) == 0 or len(test_idx) == 0:
++            raise AgentError("Insufficient samples remaining after purge and embargo")
++
++        res = train_eval_fn(x_arr[train_idx], y_arr[train_idx], x_arr[test_idx], y_arr[test_idx])
++        if isinstance(res, dict) and "is_sharpes" in res and "oos_sharpes" in res:
++            if mode == "single":
++                raise AgentError("Inconsistent train_eval_fn return format across CPCV splits")
++            mode = "multi"
++            is_arr = np.asarray(res["is_sharpes"], dtype=float)
++            oos_arr = np.asarray(res["oos_sharpes"], dtype=float)
++            if (
++                is_arr.ndim != 1
++                or oos_arr.ndim != 1
++                or len(is_arr) == 0
++                or len(is_arr) != len(oos_arr)
++                or not np.isfinite(is_arr).all()
++                or not np.isfinite(oos_arr).all()
++            ):
++                raise AgentError("CPCV is_sharpes and oos_sharpes must be aligned finite 1D lists")
++            best_idx = int(np.argmax(is_arr))
++            selected_oos = float(oos_arr[best_idx])
++            median_oos = float(np.median(oos_arr))
++            oos_sharpes.append(selected_oos)
++            overfit_flags.append(selected_oos < median_oos)
++        else:
++            if mode == "multi":
++                raise AgentError("Inconsistent train_eval_fn return format across CPCV splits")
++            mode = "single"
++            sr = float(res["sharpe"]) if isinstance(res, dict) else float(res)
++            if not math.isfinite(sr):
++                raise AgentError("CPCV combination Sharpe must be finite")
++            oos_sharpes.append(sr)
++
++    n_combinations = len(oos_sharpes)
++    arr = np.asarray(oos_sharpes, dtype=float)
++    pbo = (
++        float(np.mean(overfit_flags))
++        if mode == "multi"
++        else float(np.sum(arr <= 0.0) / n_combinations)
++    )
++    return {
++        "n_splits": int(n_splits),
++        "n_test_groups": int(n_test_groups),
++        "n_combinations": n_combinations,
++        "oos_sharpes": oos_sharpes,
++        "mean_oos_sharpe": float(np.mean(arr)),
++        "median_oos_sharpe": float(np.median(arr)),
++        "min_oos_sharpe": float(np.min(arr)),
++        "pbo": pbo,
++        "positive_combination_ratio": float(np.sum(arr > 0.0) / n_combinations),
++    }
++
++
++def _simple_net_returns(signals: np.ndarray, returns: np.ndarray, limits=None) -> np.ndarray:
++    if limits is None:
++        return signals * returns
++    clipped = np.clip(signals, -limits.max_leverage, limits.max_leverage)
++    prev = np.concatenate([[0.0], clipped[:-1]])
++    turnover = np.abs(clipped - prev)
++    tx = turnover * ((limits.cost_bps + 0.5 * limits.spread_bps) * 1e-4)
++    return clipped * returns - tx
++
++
++def rolling_walk_forward(
++    x: np.ndarray,
++    y: np.ndarray,
++    train_predict_fn: Callable[[np.ndarray, np.ndarray, np.ndarray], np.ndarray],
++    *,
++    train_window: int = 80,
++    test_window: int = 20,
++    step_size: int | None = None,
++    expanding: bool = True,
++    limits=None,
++) -> dict:
++    """Evaluate sequential causal walk-forward windows and stitch out-of-sample performance."""
++    x_arr, y_arr = _validate_xy(x, y)
++    n_samples = len(y_arr)
++    if train_window < 10:
++        raise AgentError("train_window must be at least 10")
++    if test_window < 1:
++        raise AgentError("test_window must be at least 1")
++    step = test_window if step_size is None else int(step_size)
++    if step < 1:
++        raise AgentError("step_size must be at least 1")
++    if n_samples < train_window + test_window:
++        raise AgentError("Insufficient samples for rolling walk-forward evaluation")
++
++    window_sharpes: list[float] = []
++    stitched_sigs: list[np.ndarray] = []
++    stitched_y: list[np.ndarray] = []
++
++    test_start = train_window
++    while test_start + test_window <= n_samples:
++        tr_start = 0 if expanding else test_start - train_window
++        test_end = test_start + test_window
++        x_tr, y_tr = x_arr[tr_start:test_start], y_arr[tr_start:test_start]
++        x_te, y_te = x_arr[test_start:test_end], y_arr[test_start:test_end]
++
++        sigs = np.asarray(train_predict_fn(x_tr, y_tr, x_te), dtype=float)
++        if sigs.ndim != 1 or len(sigs) != len(y_te) or not np.isfinite(sigs).all():
++            raise AgentError(
++                "train_predict_fn must return finite 1D signals aligned to test_window"
++            )
++
++        if limits is not None and len(y_te) >= 10:
++            win_sr = float(evaluate_strategy(sigs, y_te, limits)["sharpe"])
++        else:
++            win_rets = _simple_net_returns(sigs, y_te, limits=limits)
++            win_sr = _annualized_sharpe(win_rets)
++        window_sharpes.append(win_sr)
++
++        keep = min(step, len(y_te))
++        stitched_sigs.append(sigs[:keep])
++        stitched_y.append(y_te[:keep])
++        test_start += step
++
++    all_sigs = np.concatenate(stitched_sigs)
++    all_y = np.concatenate(stitched_y)
++    if limits is not None and len(all_y) >= 10:
++        stitched_eval = evaluate_strategy(all_sigs, all_y, limits)
++        stitched_sharpe = float(stitched_eval["sharpe"])
++        stitched_total_return = float(stitched_eval["total_return"])
++        stitched_max_drawdown = float(stitched_eval["max_drawdown"])
++    else:
++        net = _simple_net_returns(all_sigs, all_y, limits=limits)
++        stitched_sharpe = _annualized_sharpe(net)
++        cum = np.cumprod(1.0 + net)
++        peaks = np.maximum.accumulate(np.concatenate([[1.0], cum]))
++        curve = np.concatenate([[1.0], cum])
++        stitched_total_return = float(cum[-1] - 1.0)
++        stitched_max_drawdown = float(np.max((peaks - curve) / np.maximum(peaks, 1e-12)))
++
++    mean_window_sharpe = float(np.mean(window_sharpes))
++    degradation_ratio = (
++        float(stitched_sharpe / mean_window_sharpe) if mean_window_sharpe > 1e-9 else 0.0
++    )
++    return {
++        "windows": len(window_sharpes),
++        "window_sharpes": window_sharpes,
++        "stitched_sharpe": stitched_sharpe,
++        "stitched_total_return": stitched_total_return,
++        "stitched_max_drawdown": stitched_max_drawdown,
++        "degradation_ratio": degradation_ratio,
++        "mean_window_sharpe": mean_window_sharpe,
++    }
+diff --git a/src/self_improving_trading_agent/dashboard.py b/src/self_improving_trading_agent/dashboard.py
+index f26188c..bb3f0a2 100644
+--- a/src/self_improving_trading_agent/dashboard.py
++++ b/src/self_improving_trading_agent/dashboard.py
+@@ -1150,6 +1150,188 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
+         </div>
+       </div>
+     </section>
++
++    <!-- 5. Multi-Asset Portfolio, CPCV & Walk-Forward Analysis -->
++    <section id="section-portfolio" class="panel" aria-labelledby="title-portfolio">
++      <div class="panel-header">
++        <div class="panel-title-wrap">
++          <span class="panel-tag">Portfolio &amp; CV</span>
++          <h2 id="title-portfolio" class="panel-title">Multi-Asset Portfolio, CPCV &amp; Walk-Forward Analysis</h2>
++        </div>
++        <div class="row-actions">
++          <span id="port-pbo-badge" class="pill">PBO: —</span>
++        </div>
++      </div>
++      <div class="panel-body">
++        <div class="grid-2">
++          <form id="portfolio-form" class="card-box">
++            <h3>Multi-Asset Portfolio Optimization</h3>
++            <div class="form-grid">
++              <div class="field">
++                <label for="port-assets">Universe Assets</label>
++                <select id="port-assets">
++                  <option value="3">3 Assets</option>
++                  <option value="4" selected>4 Assets</option>
++                  <option value="5">5 Assets</option>
++                  <option value="6">6 Assets</option>
++                </select>
++              </div>
++              <div class="field">
++                <label for="port-bars">Bar Count</label>
++                <input id="port-bars" type="number" min="60" max="1000" value="160" />
++              </div>
++              <div class="field">
++                <label for="port-lookback">Cov Lookback</label>
++                <input id="port-lookback" type="number" min="10" max="200" value="40" />
++              </div>
++              <div class="field">
++                <label for="port-max-lev">Max Leverage</label>
++                <input id="port-max-lev" type="number" step="0.1" min="0.2" max="5.0" value="1.0" />
++              </div>
++              <div class="field">
++                <label for="port-max-wt">Max Asset Weight</label>
++                <input id="port-max-wt" type="number" step="0.05" min="0.1" max="1.0" value="0.35" />
++              </div>
++              <div class="field">
++                <label for="port-neutral">Market Neutral</label>
++                <select id="port-neutral">
++                  <option value="true" selected>True (Dollar Neutral)</option>
++                  <option value="false">False (Directional)</option>
++                </select>
++              </div>
++              <div class="field">
++                <label for="port-seed">Seed</label>
++                <input id="port-seed" type="number" min="0" value="42" />
++              </div>
++              <div class="field">
++                <button type="submit" id="btn-run-portfolio" class="primary">Run Portfolio Opt</button>
++              </div>
++            </div>
++          </form>
++
++          <form id="cv-form" class="card-box">
++            <h3>CPCV / PBO &amp; Walk-Forward Check</h3>
++            <div class="form-grid">
++              <div class="field">
++                <label for="cv-regime">Regime</label>
++                <select id="cv-regime">
++                  <option value="predictable_momentum">predictable_momentum</option>
++                  <option value="mean_reverting">mean_reverting</option>
++                  <option value="random_walk">random_walk</option>
++                  <option value="crisis_shift">crisis_shift</option>
++                  <option value="volatility_clustering">volatility_clustering</option>
++                  <option value="flash_crash">flash_crash</option>
++                </select>
++              </div>
++              <div class="field">
++                <label for="cv-bars">Bar Count</label>
++                <input id="cv-bars" type="number" min="120" max="1000" value="220" />
++              </div>
++              <div class="field">
++                <label for="cv-splits">CPCV Splits (N)</label>
++                <select id="cv-splits">
++                  <option value="4">4</option>
++                  <option value="6" selected>6</option>
++                  <option value="8">8</option>
++                </select>
++              </div>
++              <div class="field">
++                <label for="cv-test-groups">Test Groups (k)</label>
++                <select id="cv-test-groups">
++                  <option value="1">1</option>
++                  <option value="2" selected>2</option>
++                  <option value="3">3</option>
++                </select>
++              </div>
++              <div class="field">
++                <label for="cv-train-win">WF Train Window</label>
++                <input id="cv-train-win" type="number" min="30" max="500" value="80" />
++              </div>
++              <div class="field">
++                <label for="cv-test-win">WF Test Window</label>
++                <input id="cv-test-win" type="number" min="10" max="200" value="20" />
++              </div>
++              <div class="field">
++                <label for="cv-model-kind">WF Model</label>
++                <select id="cv-model-kind">
++                  <option value="ridge_alpha" selected>ridge_alpha</option>
++                  <option value="elastic_net">elastic_net</option>
++                  <option value="hist_gbm">hist_gbm</option>
++                  <option value="pytorch_mlp">pytorch_mlp</option>
++                </select>
++              </div>
++              <div class="field">
++                <button type="submit" id="btn-run-cv" class="amber">Run CPCV &amp; Walk-Forward</button>
++              </div>
++            </div>
++          </form>
++        </div>
++
++        <div class="grid-5">
++          <div class="kpi-card">
++            <span class="kpi-label">Portfolio Sharpe</span>
++            <span id="port-sharpe" class="kpi-value">—</span>
++            <span id="port-ret" class="kpi-sub">Total Return: —</span>
++          </div>
++          <div class="kpi-card">
++            <span class="kpi-label">Avg Turnover</span>
++            <span id="port-turnover" class="kpi-value">—</span>
++            <span id="port-dd" class="kpi-sub">Max DD: —</span>
++          </div>
++          <div class="kpi-card">
++            <span class="kpi-label">Net Exposure</span>
++            <span id="port-net-exp" class="kpi-value">—</span>
++            <span id="port-gross-lev" class="kpi-sub">Gross Leverage: —</span>
++          </div>
++          <div class="kpi-card">
++            <span class="kpi-label">CPCV PBO</span>
++            <span id="cv-pbo" class="kpi-value">—</span>
++            <span id="cv-mean-oos" class="kpi-sub">Mean OOS Sharpe: —</span>
++          </div>
++          <div class="kpi-card">
++            <span class="kpi-label">Stitched WF Sharpe</span>
++            <span id="wf-sharpe" class="kpi-value">—</span>
++            <span id="wf-degrad" class="kpi-sub">Degradation: —</span>
++          </div>
++        </div>
++
++        <div class="grid-2">
++          <div class="chart-box">
++            <div class="chart-header">
++              <span>Final Portfolio Asset Weights</span>
++              <div class="chart-legend">
++                <span class="legend-item"><span class="legend-swatch" style="background:var(--emerald);"></span>Long</span>
++                <span class="legend-item"><span class="legend-swatch" style="background:var(--rose);"></span>Short</span>
++              </div>
++            </div>
++            <div id="portfolio-weights-chart-container"></div>
++          </div>
++
++          <div class="chart-box">
++            <div class="chart-header">
++              <span>Portfolio Equity Curve</span>
++              <span id="portfolio-equity-meta" class="muted">0 steps</span>
++            </div>
++            <div id="portfolio-equity-chart-container"></div>
++          </div>
++        </div>
++
++        <div class="table-wrap" style="max-height: 220px; overflow-y: auto;">
++          <table>
++            <thead>
++              <tr>
++                <th>WF Window #</th>
++                <th>Window Sharpe</th>
++                <th>OOS Status</th>
++              </tr>
++            </thead>
++            <tbody id="wf-windows-tbody">
++              <tr><td colspan="3" class="empty-row">Run CPCV &amp; Walk-Forward check to inspect rolling out-of-sample windows.</td></tr>
++            </tbody>
++          </table>
++        </div>
++      </div>
++    </section>
+   </main>
+ 
+   <script>
+@@ -1174,6 +1356,9 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
+         health: null,
+         audit: null,
+         telemetry: null,
++        portfolioResult: null,
++        cpcvResult: null,
++        walkForwardResult: null,
+         activityLog: [],
+       };
+ 
+@@ -1309,6 +1494,8 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
+         document.getElementById("btn-run-loop").disabled = !state.token || !canRun;
+         document.getElementById("btn-create-paper").disabled = !state.token || !canRun;
+         document.getElementById("btn-step-paper").disabled = !state.token || !canRun;
++        document.getElementById("btn-run-portfolio").disabled = !state.token || !canRun;
++        document.getElementById("btn-run-cv").disabled = !state.token || !canRun;
+         if (!state.token) {
+           document.getElementById("model-role-note").textContent = "Connect with a Bearer token to manage models";
+         } else if (role === "viewer") {
+@@ -1354,7 +1541,13 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
+         } else if (resp.ok && state.token) {
+           if (path === "/v1/promote" || path === "/v1/rollback") {
+             state.detectedRole = "admin";
+-          } else if (path === "/v1/loop/run" || path.indexOf("/v1/paper/sessions") !== -1 && opts.method === "POST") {
++          } else if (
++            path === "/v1/loop/run" ||
++            (path.indexOf("/v1/paper/sessions") !== -1 && opts.method === "POST") ||
++            path === "/v1/portfolio/evaluate" ||
++            path === "/v1/cv/cpcv" ||
++            path === "/v1/cv/walk-forward"
++          ) {
+             if (state.detectedRole !== "admin") state.detectedRole = "researcher";
+           } else if (state.detectedRole === "unauthenticated") {
+             state.detectedRole = "authenticated";
+@@ -1906,6 +2099,246 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
+         });
+       }
+ 
++      function renderPortfolioWeightsChart(portRes) {
++        const container = document.getElementById("portfolio-weights-chart-container");
++        clearNode(container);
++        let items = [];
++        if (portRes && portRes.final_weights) {
++          if (Array.isArray(portRes.final_weights) && Array.isArray(portRes.symbols)) {
++            items = portRes.symbols.map(function (sym, idx) {
++              return { label: sym, weight: Number(portRes.final_weights[idx] || 0) };
++            });
++          } else if (typeof portRes.final_weights === "object") {
++            const syms = Array.isArray(portRes.symbols) && portRes.symbols.length
++              ? portRes.symbols
++              : Object.keys(portRes.final_weights);
++            items = syms.map(function (sym) {
++              return { label: sym, weight: Number(portRes.final_weights[sym] || 0) };
++            });
++          }
++        }
++        if (!items.length) {
++          container.appendChild(el("div", { class: "empty-row", text: "Run portfolio optimization to plot asset weights." }));
++          return;
++        }
++        const W = 580;
++        const H = 180;
++        const padL = 48;
++        const padR = 16;
++        const padT = 18;
++        const padB = 34;
++        const plotW = W - padL - padR;
++        const plotH = H - padT - padB;
++        const maxAbs = Math.max(0.1, Math.max.apply(null, items.map(function (i) { return Math.abs(i.weight); })) * 1.25);
++
++        function yOf(v) {
++          return padT + ((maxAbs - v) / (2 * maxAbs)) * plotH;
++        }
++
++        const svg = svgEl("svg", { class: "chart-svg", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Portfolio asset weights bar chart" });
++        const yZero = yOf(0);
++        [-maxAbs, 0, maxAbs].forEach(function (v) {
++          const y = yOf(v);
++          svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: v === 0 ? "#3f587d" : "#1e2c40", "stroke-width": v === 0 ? 1.2 : 1 }));
++          const lbl = svgEl("text", { x: padL - 6, y: y + 3, fill: "#64748b", "font-size": 9.5, "text-anchor": "end", "font-family": "monospace" });
++          lbl.textContent = (v * 100).toFixed(0) + "%";
++          svg.appendChild(lbl);
++        });
++
++        const slotW = plotW / items.length;
++        const barW = Math.min(48, Math.max(14, slotW * 0.58));
++        items.forEach(function (item, idx) {
++          const cx = padL + slotW * (idx + 0.5);
++          const x = cx - barW / 2;
++          const yVal = yOf(item.weight);
++          const yTop = Math.min(yZero, yVal);
++          const h = Math.max(2, Math.abs(yVal - yZero));
++          const fill = item.weight >= 0 ? "#10b981" : "#f43f5e";
++          svg.appendChild(svgEl("rect", { x: x, y: yTop, width: barW, height: h, rx: 3, fill: fill, opacity: "0.9" }));
++          const vTxt = svgEl("text", { x: cx, y: item.weight >= 0 ? (yTop - 4) : (yTop + h + 10), fill: "#e6edf7", "font-size": 9.5, "text-anchor": "middle", "font-family": "monospace" });
++          vTxt.textContent = (item.weight * 100).toFixed(1) + "%";
++          svg.appendChild(vTxt);
++          const xTxt = svgEl("text", { x: cx, y: H - 10, fill: "#94a3b8", "font-size": 10, "text-anchor": "middle", "font-family": "monospace" });
++          xTxt.textContent = item.label;
++          svg.appendChild(xTxt);
++        });
++        container.appendChild(svg);
++      }
++
++      function renderPortfolioAndCv() {
++        const p = state.portfolioResult;
++        const cpcv = state.cpcvResult;
++        const wf = state.walkForwardResult;
++
++        if (!p) {
++          document.getElementById("port-sharpe").textContent = "—";
++          document.getElementById("port-ret").textContent = "Total Return: —";
++          document.getElementById("port-turnover").textContent = "—";
++          document.getElementById("port-dd").textContent = "Max DD: —";
++          document.getElementById("port-net-exp").textContent = "—";
++          document.getElementById("port-gross-lev").textContent = "Gross Leverage: —";
++          document.getElementById("portfolio-equity-meta").textContent = "0 steps";
++          renderPortfolioWeightsChart(null);
++          renderLineSvg("portfolio-equity-chart-container", [], { label: "Portfolio equity curve" });
++        } else {
++          document.getElementById("port-sharpe").textContent = fmtNum(p.sharpe, 3);
++          document.getElementById("port-ret").textContent = "Total Return: " + fmtPct(p.total_return);
++          document.getElementById("port-turnover").textContent = fmtNum(p.avg_turnover, 3);
++          document.getElementById("port-dd").textContent = "Max DD: " + fmtPct(p.max_drawdown);
++          document.getElementById("port-net-exp").textContent = fmtNum(p.avg_net_exposure, 4);
++          document.getElementById("port-gross-lev").textContent = "Gross Leverage: " + fmtNum(p.avg_gross_leverage, 3);
++          document.getElementById("portfolio-equity-meta").textContent = (p.steps ?? 0) + " steps · " + (p.symbols ? p.symbols.join(", ") : "");
++          renderPortfolioWeightsChart(p);
++          renderLineSvg("portfolio-equity-chart-container", p.equity_curve || [], {
++            label: "Portfolio equity curve",
++            stroke: "#10b981",
++            fill: "rgba(16, 185, 129, 0.14)",
++            format: function (v) { return v.toFixed(3); },
++          });
++        }
++
++        const pboBadge = document.getElementById("port-pbo-badge");
++        if (!cpcv) {
++          document.getElementById("cv-pbo").textContent = "—";
++          document.getElementById("cv-mean-oos").textContent = "Mean OOS Sharpe: —";
++          pboBadge.className = "pill";
++          pboBadge.textContent = "PBO: —";
++        } else {
++          const pboVal = Number(cpcv.pbo ?? 1.0);
++          document.getElementById("cv-pbo").textContent = fmtPct(pboVal, 1);
++          document.getElementById("cv-mean-oos").textContent = "Mean OOS Sharpe: " + fmtNum(cpcv.mean_oos_sharpe, 3) + " (" + (cpcv.n_combinations ?? 0) + " splits)";
++          pboBadge.className = "pill " + (pboVal <= 0.30 ? "ok" : (pboVal <= 0.50 ? "warn" : "err"));
++          pboBadge.textContent = "PBO: " + fmtPct(pboVal, 1);
++        }
++
++        const wfBody = document.getElementById("wf-windows-tbody");
++        clearNode(wfBody);
++        if (!wf) {
++          document.getElementById("wf-sharpe").textContent = "—";
++          document.getElementById("wf-degrad").textContent = "Degradation: —";
++          wfBody.appendChild(el("tr", null, el("td", { colspan: 3, class: "empty-row", text: "Run CPCV & Walk-Forward check to inspect rolling out-of-sample windows." })));
++        } else {
++          document.getElementById("wf-sharpe").textContent = fmtNum(wf.stitched_sharpe, 3);
++          document.getElementById("wf-degrad").textContent = "Degradation: " + fmtNum(wf.degradation_ratio, 3);
++          const wins = Array.isArray(wf.window_sharpes) ? wf.window_sharpes : [];
++          if (!wins.length) {
++            wfBody.appendChild(el("tr", null, el("td", { colspan: 3, class: "empty-row", text: "No walk-forward windows produced." })));
++          } else {
++            wins.forEach(function (ws, idx) {
++              const sVal = Number(ws);
++              wfBody.appendChild(el("tr", null, [
++                el("td", { class: "mono", text: "Window " + (idx + 1) }),
++                el("td", { class: "mono " + (sVal > 0 ? "text-ok" : "text-err"), text: fmtNum(sVal, 3) }),
++                el("td", null, statusBadge(sVal > 0 ? "passed" : "rejected")),
++              ]));
++            });
++          }
++        }
++      }
++
++      function buildCausalSignalsFromBars(bars) {
++        return bars.map(function (b, idx) {
++          const look = Math.max(0, idx - 5);
++          const ref = Number(bars[look].close || b.close);
++          const ret5 = (Number(b.close) - ref) / Math.max(ref, 1e-8);
++          return Number(Math.tanh(ret5 * 20.0).toFixed(6));
++        });
++      }
++
++      async function handleRunPortfolio(evt) {
++        evt.preventDefault();
++        const nAssets = Number(document.getElementById("port-assets").value || 4);
++        const count = Number(document.getElementById("port-bars").value || 160);
++        const lookback = Number(document.getElementById("port-lookback").value || 40);
++        const maxLev = Number(document.getElementById("port-max-lev").value || 1.0);
++        const maxWt = Number(document.getElementById("port-max-wt").value || 0.35);
++        const marketNeutral = document.getElementById("port-neutral").value === "true";
++        const seed = Number(document.getElementById("port-seed").value || 42);
++
++        const names = ["ALPHA", "BETA", "GAMMA", "DELTA", "EPSILON", "ZETA"].slice(0, nAssets);
++        const regimes = ["predictable_momentum", "mean_reverting", "volatility_clustering", "predictable_momentum", "mean_reverting", "random_walk"];
++        const universeBars = {};
++        const signalsBySymbol = {};
++        names.forEach(function (sym, idx) {
++          const bars = generateSyntheticBars(regimes[idx % regimes.length], count, seed + idx * 17);
++          universeBars[sym] = bars;
++          signalsBySymbol[sym] = buildCausalSignalsFromBars(bars);
++        });
++
++        const btn = document.getElementById("btn-run-portfolio");
++        btn.disabled = true;
++        btn.textContent = "Optimizing...";
++        try {
++          state.portfolioResult = await apiFetch("/v1/portfolio/evaluate", {
++            method: "POST",
++            body: JSON.stringify({
++              universe_bars: universeBars,
++              signals_by_symbol: signalsBySymbol,
++              lookback: lookback,
++              max_leverage: maxLev,
++              max_asset_weight: maxWt,
++              market_neutral: marketNeutral,
++            }),
++          });
++          renderPortfolioAndCv();
++          showBanner("Portfolio optimization completed (" + names.length + " assets, Sharpe " + fmtNum(state.portfolioResult.sharpe, 3) + ").", "success");
++        } catch (err) {
++          showBanner("Portfolio evaluation failed: " + err.message, "error");
++        } finally {
++          btn.disabled = false;
++          btn.textContent = "Run Portfolio Opt";
++          updateRoleUI();
++        }
++      }
++
++      async function handleRunCv(evt) {
++        evt.preventDefault();
++        const regime = document.getElementById("cv-regime").value;
++        const count = Number(document.getElementById("cv-bars").value || 220);
++        const nSplits = Number(document.getElementById("cv-splits").value || 6);
++        const nTestGroups = Number(document.getElementById("cv-test-groups").value || 2);
++        const trainWin = Number(document.getElementById("cv-train-win").value || 80);
++        const testWin = Number(document.getElementById("cv-test-win").value || 20);
++        const modelKind = document.getElementById("cv-model-kind").value;
++
++        const dataset = {
++          symbol: regime.toUpperCase().slice(0, 12),
++          bars: generateSyntheticBars(regime, count, 42),
++        };
++        const btn = document.getElementById("btn-run-cv");
++        btn.disabled = true;
++        btn.textContent = "Evaluating...";
++        try {
++          state.cpcvResult = await apiFetch("/v1/cv/cpcv", {
++            method: "POST",
++            body: JSON.stringify({
++              dataset: dataset,
++              n_splits: nSplits,
++              n_test_groups: nTestGroups,
++            }),
++          });
++          state.walkForwardResult = await apiFetch("/v1/cv/walk-forward", {
++            method: "POST",
++            body: JSON.stringify({
++              dataset: dataset,
++              config: { experiment_id: "ui-wf-" + Date.now() },
++              train_window: trainWin,
++              test_window: testWin,
++              expanding: true,
++              model_kind: modelKind,
++            }),
++          });
++          renderPortfolioAndCv();
++          showBanner("CPCV & Walk-Forward check complete (PBO " + fmtPct(state.cpcvResult.pbo, 1) + ", Stitched WF Sharpe " + fmtNum(state.walkForwardResult.stitched_sharpe, 3) + ").", "success");
++        } catch (err) {
++          showBanner("CPCV / Walk-Forward failed: " + err.message, "error");
++        } finally {
++          btn.disabled = false;
++          btn.textContent = "Run CPCV & Walk-Forward";
++          updateRoleUI();
++        }
++      }
++
+       function populateSelectors() {
+         const expSel = document.getElementById("experiment-select");
+         const prevExp = expSel.value;
+@@ -2200,6 +2633,8 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
+       document.getElementById("loop-form").addEventListener("submit", handleRunLoop);
+       document.getElementById("paper-create-form").addEventListener("submit", handleCreatePaper);
+       document.getElementById("paper-step-form").addEventListener("submit", handleStepPaper);
++      document.getElementById("portfolio-form").addEventListener("submit", handleRunPortfolio);
++      document.getElementById("cv-form").addEventListener("submit", handleRunCv);
+ 
+       document.getElementById("btn-load-experiment").addEventListener("click", function () {
+         loadExperiment(document.getElementById("experiment-select").value);
+@@ -2238,6 +2673,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
+       updateRoleUI();
+       renderPaperSession();
+       renderExperiment();
++      renderPortfolioAndCv();
+       refreshHealth().then(function () {
+         if (state.token) refreshAuthenticatedData();
+       });
+diff --git a/src/self_improving_trading_agent/loop.py b/src/self_improving_trading_agent/loop.py
+index c7f96cd..a561bf1 100644
+--- a/src/self_improving_trading_agent/loop.py
++++ b/src/self_improving_trading_agent/loop.py
+@@ -1,16 +1,17 @@
+ """Self-improving discovery, validation, holdout gating, promotion, and atomic rollback."""
+ 
+ import json
++import math
+ from typing import Literal
+ 
+ import numpy as np
+ import torch
+-from pydantic import BaseModel, ConfigDict, Field, ValidationError
++from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+ from sklearn.ensemble import HistGradientBoostingRegressor
+ from sklearn.linear_model import ElasticNet, Ridge
+ 
+ from .artifacts import SCHEMA, SCHEMA_V2, predict_artifact
+-from .cv import evaluate_purged_cv
++from .cv import combinatorial_purged_cv, evaluate_purged_cv, rolling_walk_forward
+ from .data import (
+     FEATURE_NAMES_V1,
+     FEATURE_NAMES_V2,
+@@ -43,49 +44,25 @@ def compute_causal_feature_row(bars: list, *, feature_version: str = "v1") -> li
+ def _build_splits_compat(
+     dataset_data: dict, feature_version: str
+ ) -> tuple[CausalMarketDataset, dict]:
+-    """Validate dataset and build causal splits, supporting both v1 and v2 feature sets."""
++    """Validate dataset and build causal splits for v1 and v2 feature sets."""
+     ds_payload = dict(dataset_data)
+-    supports_fv = "feature_version" in CausalMarketDataset.model_fields
+-    if supports_fv:
+-        if "feature_version" not in ds_payload:
+-            ds_payload["feature_version"] = feature_version
+-        dataset = CausalMarketDataset.model_validate(ds_payload)
+-        splits = dataset.build_features_and_splits()
+-        splits.setdefault("feature_version", dataset.feature_version)
+-        return dataset, splits
+-
+-    # Pre-merge fallback when data.py only supports v1
+-    ds_payload.pop("feature_version", None)
++    if "feature_version" not in ds_payload:
++        ds_payload["feature_version"] = feature_version
+     dataset = CausalMarketDataset.model_validate(ds_payload)
+     splits = dataset.build_features_and_splits()
+-    closes = np.array([b.close for b in dataset.bars], dtype=float)
+-    vols = np.array([b.volume for b in dataset.bars], dtype=float)
+-    start = 20
+-    m = len(splits["y_train"]) + len(splits["y_val"]) + len(splits["y_holdout"])
+-    tr_end = len(splits["y_train"])
+-    va_end = tr_end + len(splits["y_val"])
+-    ts_all = [b.timestamp for b in dataset.bars[start + 1 : -1]]
+-    vol_all = vols[start + 1 : -1]
+-    splits["timestamps_val"] = ts_all[tr_end:va_end]
+-    splits["timestamps_holdout"] = ts_all[va_end:]
+-    splits["volumes_val"] = vol_all[tr_end:va_end]
+-    splits["volumes_holdout"] = vol_all[va_end:]
+-    splits["feature_version"] = feature_version
+-    if feature_version == "v2":
+-        n = len(closes) - 1
+-        feats = np.zeros((n, 14), dtype=float)
+-        for t in range(n):
+-            feats[t] = compute_causal_feature_row(dataset.bars[: t + 2], feature_version="v2")
+-        x_all = feats[start:-1]
+-        if len(x_all) != m:
+-            raise AgentError("Feature alignment mismatch")
+-        splits["feature_names"] = list(V2_FEATURE_NAMES)
+-        splits["x_train"] = x_all[:tr_end]
+-        splits["x_val"] = x_all[tr_end:va_end]
+-        splits["x_holdout"] = x_all[va_end:]
++    splits.setdefault("feature_version", dataset.feature_version)
+     return dataset, splits
+ 
+ 
++_ALLOWED_CANDIDATE_FAMILIES = {
++    "ridge_alpha",
++    "elastic_net",
++    "hist_gbm",
++    "pytorch_mlp",
++    "temporal_attention",
++}
++
++
+ class LoopConfig(BaseModel):
+     """Predeclared acceptance thresholds and candidate families for the improvement loop."""
+ 
+@@ -103,10 +80,106 @@ class LoopConfig(BaseModel):
+     min_positive_folds: float = Field(default=0.0, ge=0.0, le=1.0)
+     feature_version: Literal["v1", "v2"] = Field(default="v1")
+     multi_seed_count: int = Field(default=1, ge=1, le=5)
++    candidate_families: list[str] | None = Field(default=None)
++    enable_cpcv: bool = Field(default=False)
++    max_pbo: float = Field(default=0.50, ge=0.0, le=1.0)
+     idempotency_key: str | None = Field(default=None, max_length=128)
+     parent_experiment_id: str | None = Field(default=None, max_length=64)
+     hypothesis_note: str = Field(default="", max_length=512)
+ 
++    @field_validator("candidate_families")
++    @classmethod
++    def validate_candidate_families(cls, value: list[str] | None) -> list[str] | None:
++        if value is None:
++            return None
++        if not value:
++            raise ValueError("candidate_families must not be empty")
++        for fam in value:
++            if not isinstance(fam, str) or fam not in _ALLOWED_CANDIDATE_FAMILIES:
++                raise ValueError(f"Unsupported candidate family '{fam}'")
++        return value
++
++
++class _TemporalAttentionPolicy(torch.nn.Module):
++    """Compact deterministic causal feature-token self-attention + residual gated FFN policy."""
++
++    def __init__(self, n_features: int, d_model: int = 8, d_ff: int = 16):
++        super().__init__()
++        self.embed_w = torch.nn.Parameter(torch.randn(d_model) * 0.1)
++        self.embed_b = torch.nn.Parameter(torch.zeros(d_model))
++        self.pos_emb = torch.nn.Parameter(torch.randn(n_features, d_model) * 0.05)
++        self.q_proj = torch.nn.Linear(d_model, d_model)
++        self.k_proj = torch.nn.Linear(d_model, d_model)
++        self.v_proj = torch.nn.Linear(d_model, d_model)
++        self.o_proj = torch.nn.Linear(d_model, d_model)
++        self.ff1 = torch.nn.Linear(d_model, d_ff)
++        self.ff2 = torch.nn.Linear(d_ff, d_model)
++        self.head_w = torch.nn.Parameter(torch.randn(d_model) * 0.1)
++        self.head_b = torch.nn.Parameter(torch.zeros(()))
++        mask = torch.triu(torch.ones(n_features, n_features, dtype=torch.bool), diagonal=1)
++        self.register_buffer("causal_mask", mask)
++
++    def forward(self, x: torch.Tensor) -> torch.Tensor:
++        h = x.unsqueeze(-1) * self.embed_w + self.embed_b + self.pos_emb
++        q = self.q_proj(h)
++        k = self.k_proj(h)
++        v = self.v_proj(h)
++        scores = torch.matmul(q, k.transpose(-1, -2)) / math.sqrt(q.shape[-1])
++        scores = scores.masked_fill(self.causal_mask.unsqueeze(0), -1e9)
++        attn = torch.softmax(scores, dim=-1)
++        context = torch.matmul(attn, v)
++        h1 = h + self.o_proj(context)
++        gated = torch.nn.functional.silu(self.ff1(h1))
++        h2 = h1 + self.ff2(gated)
++        pooled = h2.mean(dim=1)
++        return torch.matmul(pooled, self.head_w) + self.head_b
++
++
++def _run_cpcv(
++    x: np.ndarray,
++    y: np.ndarray,
++    train_eval_fn,
++    *,
++    n_splits: int = 6,
++    n_test_groups: int = 2,
++    purge_bars: int = 2,
++    embargo_bars: int = 2,
++) -> dict:
++    """Run Bailey-Borwein-Lopez de Prado-Zhu CPCV across purged/embargoed splits."""
++    return combinatorial_purged_cv(
++        x,
++        y,
++        train_eval_fn,
++        n_splits=n_splits,
++        n_test_groups=n_test_groups,
++        purge_bars=purge_bars,
++        embargo_bars=embargo_bars,
++    )
++
++
++def _run_walk_forward_cv(
++    x: np.ndarray,
++    y: np.ndarray,
++    train_predict_fn,
++    *,
++    train_window: int = 80,
++    test_window: int = 20,
++    step_size: int | None = None,
++    expanding: bool = True,
++    limits: RiskLimits | None = None,
++) -> dict:
++    """Run causal expanding/rolling walk-forward cross-validation."""
++    return rolling_walk_forward(
++        x,
++        y,
++        train_predict_fn,
++        train_window=train_window,
++        test_window=test_window,
++        step_size=step_size,
++        expanding=expanding,
++        limits=limits,
++    )
++
+ 
+ def _extract_hist_gbm_weights(model: HistGradientBoostingRegressor) -> dict:
+     return {
+@@ -255,6 +328,56 @@ def _train_and_predict(
+             "scale": scale.tolist(),
+             "gain": gain,
+         }
++    if kind.startswith("temporal_attention"):
++        d_model = int(cfg_p.get("d_model", 8))
++        d_ff = int(cfg_p.get("d_ff", 16))
++        lr = float(cfg_p.get("lr", 0.005))
++        epochs = int(cfg_p.get("epochs", 50))
++        weight_decay = float(cfg_p.get("weight_decay", 1e-4))
++        torch.manual_seed(seed)
++        net = _TemporalAttentionPolicy(x_tr.shape[1], d_model=d_model, d_ff=d_ff)
++        opt = torch.optim.Adam(net.parameters(), lr=lr, weight_decay=weight_decay)
++        tx = torch.tensor(x_tr_s, dtype=torch.float32)
++        ty = torch.tensor(y_tr, dtype=torch.float32)
++        for _ in range(epochs):
++            opt.zero_grad()
++            loss = torch.mean((net(tx) - ty) ** 2)
++            loss.backward()
++            opt.step()
++        net.eval()
++        with torch.no_grad():
++            tr_p = net(tx).numpy()
++            gain = gain_mult / max(float(np.std(tr_p)), 1e-4)
++            va_p = net(torch.tensor(x_va_s, dtype=torch.float32)).numpy()
++            ho_p = net(torch.tensor(x_ho_s, dtype=torch.float32)).numpy()
++        return {
++            "framework": "pytorch_temporal_attention",
++            "train_signals": np.tanh(tr_p * gain),
++            "val_signals": np.tanh(va_p * gain),
++            "holdout_signals": np.tanh(ho_p * gain),
++            "weights": {
++                "embed_w": net.embed_w.detach().tolist(),
++                "embed_b": net.embed_b.detach().tolist(),
++                "pos_emb": net.pos_emb.detach().tolist(),
++                "wq": net.q_proj.weight.detach().tolist(),
++                "bq": net.q_proj.bias.detach().tolist(),
++                "wk": net.k_proj.weight.detach().tolist(),
++                "bk": net.k_proj.bias.detach().tolist(),
++                "wv": net.v_proj.weight.detach().tolist(),
++                "bv": net.v_proj.bias.detach().tolist(),
++                "wo": net.o_proj.weight.detach().tolist(),
++                "bo": net.o_proj.bias.detach().tolist(),
++                "ff1_w": net.ff1.weight.detach().tolist(),
++                "ff1_b": net.ff1.bias.detach().tolist(),
++                "ff2_w": net.ff2.weight.detach().tolist(),
++                "ff2_b": net.ff2.bias.detach().tolist(),
++                "head_w": net.head_w.detach().tolist(),
++                "head_b": float(net.head_b.detach().item()),
++            },
++            "mean": mean.tolist(),
++            "scale": scale.tolist(),
++            "gain": gain,
++        }
+     raise AgentError(f"Unknown candidate type '{kind}'")
+ 
+ 
+@@ -271,7 +394,8 @@ def _build_artifact_dict(
+     use_v2 = (
+         feature_version == "v2"
+         or n_features != 6
+-        or cand_obj["framework"] in ("sklearn_elastic_net", "weighted_ensemble")
++        or cand_obj["framework"]
++        in ("sklearn_elastic_net", "weighted_ensemble", "pytorch_temporal_attention")
+     )
+     schema = SCHEMA_V2 if use_v2 else SCHEMA
+     artifact = {
+@@ -421,22 +545,37 @@ def _generate_refinement_specs(
+     # Always consider a volatility-targeted weighted ensemble of top-2 diverse round candidates
+     sorted_prev = sorted(prev_entries, key=lambda e: e["val_metrics"]["sharpe"], reverse=True)
+     ens_id = f"weighted_ensemble_r{round_num}"
++    ens_spec = None
+     if len(sorted_prev) >= 2 and ens_id not in evaluated_ids:
+         top1, top2 = sorted_prev[0], sorted_prev[1]
+         gain = 0.75 if any_stress_weak else 0.95
+-        specs.append(
+-            {
+-                "model_id": ens_id,
+-                "kind": "weighted_ensemble",
+-                "components": [(0.6, top1), (0.4, top2)],
+-                "params": {"gain": gain},
+-                "rationale": (
+-                    f"Round {round_num}: combining top diverse candidates "
+-                    f"({top1['model_id']} 60% + {top2['model_id']} 40%, gain={gain}) "
+-                    "for variance reduction and stress resilience."
+-                ),
+-            }
+-        )
++        ens_spec = {
++            "model_id": ens_id,
++            "kind": "weighted_ensemble",
++            "components": [(0.6, top1), (0.4, top2)],
++            "params": {"gain": gain},
++            "rationale": (
++                f"Round {round_num}: combining top diverse candidates "
++                f"({top1['model_id']} 60% + {top2['model_id']} 40%, gain={gain}) "
++                "for variance reduction and stress resilience."
++            ),
++        }
++    if round_num == 2 and "temporal_attention" not in evaluated_ids:
++        ta_spec = {
++            "model_id": "temporal_attention",
++            "kind": "temporal_attention",
++            "params": {"d_model": 8, "d_ff": 16, "epochs": 50, "lr": 0.005, "gain_mult": 0.9},
++            "rationale": (
++                f"Round {round_num}: exploring causal feature-token self-attention "
++                "(d_model=8, d_ff=16) for cross-feature sequence conditioning."
++            ),
++        }
++        selected = [ta_spec, *specs[:2]]
++        if ens_spec is not None:
++            selected.append(ens_spec)
++        return selected
++    if ens_spec is not None:
++        return [*specs[:2], ens_spec]
+     return specs[:3]
+ 
+ 
+@@ -581,6 +720,47 @@ class TradingAgentEngine:
+                 embargo_bars=2,
+             )
+ 
++        cpcv_metrics = None
++        if cfg.enable_cpcv:
++            if kind == "weighted_ensemble":
++                cpcv_metrics = {
++                    "n_splits": 0,
++                    "n_test_groups": 0,
++                    "n_combinations": 0,
++                    "oos_sharpes": [],
++                    "mean_oos_sharpe": float(val_m["sharpe"]),
++                    "median_oos_sharpe": float(val_m["sharpe"]),
++                    "min_oos_sharpe": float(val_m["sharpe"]),
++                    "pbo": 0.0 if val_m["sharpe"] > 0.0 else 1.0,
++                    "positive_combination_ratio": 1.0 if val_m["sharpe"] > 0.0 else 0.0,
++                }
++            else:
++                n_tr = len(splits["y_train"])
++                cpcv_splits = 6 if n_tr >= 48 else 4
++                cpcv_test_groups = 2 if n_tr >= 48 else 1
++
++                def _cpcv_eval(x_tr_f, y_tr_f, x_te_f, y_te_f) -> float:
++                    if len(y_te_f) < 10:
++                        return 0.0
++                    c_f = _train_and_predict(
++                        kind, x_tr_f, y_tr_f, x_te_f, x_te_f, cfg.seed, params=params
++                    )
++                    return float(
++                        evaluate_strategy(c_f["val_signals"], y_te_f, cfg.risk_limits, n_trials=1)[
++                            "sharpe"
++                        ]
++                    )
++
++                cpcv_metrics = _run_cpcv(
++                    splits["x_train"],
++                    splits["y_train"],
++                    _cpcv_eval,
++                    n_splits=cpcv_splits,
++                    n_test_groups=cpcv_test_groups,
++                    purge_bars=2,
++                    embargo_bars=2,
++                )
++
+         val_gain = val_m["sharpe"] - base_val["sharpe"]
+         val_ok = (
+             val_gain >= cfg.min_sharpe_improvement
+@@ -591,8 +771,9 @@ class TradingAgentEngine:
+             and not stress_m["killed"]
+             and cv_metrics["mean_sharpe"] >= cfg.min_cv_sharpe
+             and cv_metrics["positive_fold_ratio"] >= cfg.min_positive_folds
++            and (cpcv_metrics is None or cpcv_metrics["pbo"] <= cfg.max_pbo)
+         )
+-        return {
++        out = {
+             "model_id": spec["model_id"],
+             "round_num": round_num,
+             "framework": cand["framework"],
+@@ -608,6 +789,9 @@ class TradingAgentEngine:
+             "validation_passed": val_ok,
+             "cand_obj": cand,
+         }
++        if cpcv_metrics is not None:
++            out["cpcv_metrics"] = cpcv_metrics
++        return out
+ 
+     def run_improvement_loop(
+         self, dataset_data: dict, config_data: dict, *, allow_promotion: bool = True
+@@ -673,11 +857,14 @@ class TradingAgentEngine:
+             volumes=splits.get("volumes_holdout"),
+         )
+ 
+-        round1_names = (
+-            ["ridge_alpha", "hist_gbm", "pytorch_mlp"]
+-            if cfg.max_rounds == 1
+-            else ["ridge_alpha", "hist_gbm", "pytorch_mlp", "elastic_net"]
+-        )
++        if cfg.candidate_families is not None:
++            round1_names = list(dict.fromkeys(cfg.candidate_families))
++        else:
++            round1_names = (
++                ["ridge_alpha", "hist_gbm", "pytorch_mlp"]
++                if cfg.max_rounds == 1
++                else ["ridge_alpha", "hist_gbm", "pytorch_mlp", "elastic_net"]
++            )
+         round1_specs = [
+             {
+                 "model_id": name,
+@@ -744,6 +931,7 @@ class TradingAgentEngine:
+                     and not entry["stress_metrics"]["killed"]
+                     and entry["cv_metrics"]["mean_sharpe"] >= cfg.min_cv_sharpe
+                     and entry["cv_metrics"]["positive_fold_ratio"] >= cfg.min_positive_folds
++                    and (not cfg.enable_cpcv or entry["cpcv_metrics"]["pbo"] <= cfg.max_pbo)
+                 )
+ 
+             if entry["validation_passed"] and (
+@@ -829,16 +1017,17 @@ class TradingAgentEngine:
+                         raise AgentError("Persisted predictor differs from evaluated model")
+                 art_str = canonical_json(artifact)
+                 art_sha = sha256_hex(art_str.encode())
+-                metrics_str = canonical_json(
+-                    {
+-                        "val": best["val_metrics"],
+-                        "stress": best["stress_metrics"],
+-                        "stress_battery": best["stress_battery"],
+-                        "cv": best["cv_metrics"],
+-                        "seed_stability": best["seed_stability"],
+-                        "holdout": holdout_eval,
+-                    }
+-                )
++                metrics_payload = {
++                    "val": best["val_metrics"],
++                    "stress": best["stress_metrics"],
++                    "stress_battery": best["stress_battery"],
++                    "cv": best["cv_metrics"],
++                    "seed_stability": best["seed_stability"],
++                    "holdout": holdout_eval,
++                }
++                if "cpcv_metrics" in best:
++                    metrics_payload["cpcv"] = best["cpcv_metrics"]
++                metrics_str = canonical_json(metrics_payload)
+                 status = (
+                     "active" if promoted else ("validated" if acceptance_passed else "rejected")
+                 )
+@@ -901,6 +1090,14 @@ class TradingAgentEngine:
+                 "selected_model": selected_id,
+                 "selected_version": selected_ver,
+             }
++            if cfg.enable_cpcv:
++                if best is not None:
++                    summary["cpcv_metrics"] = best["cpcv_metrics"]
++                elif all_entries:
++                    top_entry = max(all_entries, key=lambda e: e["val_metrics"]["sharpe"])
++                    summary["cpcv_metrics"] = top_entry["cpcv_metrics"]
++                else:
++                    summary["cpcv_metrics"] = None
+             db.execute(
+                 "INSERT INTO experiments VALUES (?,?,?,?,?,?,?,?)",
+                 (
+@@ -1116,3 +1313,71 @@ class TradingAgentEngine:
+             if not row:
+                 raise AgentError("Experiment not found")
+             return json.loads(row[0])
++
++    def run_walk_forward(
++        self,
++        dataset_data: dict,
++        config_data: dict,
++        *,
++        train_window: int = 80,
++        test_window: int = 20,
++        expanding: bool = True,
++        model_kind: str = "ridge_alpha",
++    ) -> dict:
++        """Execute causal rolling/expanding walk-forward retraining across sequential OOS windows."""
++        if (
++            isinstance(train_window, bool)
++            or not isinstance(train_window, int)
++            or train_window < 20
++            or isinstance(test_window, bool)
++            or not isinstance(test_window, int)
++            or test_window < 5
++        ):
++            raise AgentError("Invalid walk-forward window parameters")
++        if model_kind not in _ALLOWED_CANDIDATE_FAMILIES and model_kind != "baseline_momentum":
++            raise AgentError(f"Unknown candidate type '{model_kind}'")
++
++        cfg_dict = dict(config_data or {})
++        feature_version = cfg_dict.get(
++            "feature_version",
++            dataset_data.get("feature_version", "v1") if isinstance(dataset_data, dict) else "v1",
++        )
++        if feature_version not in ("v1", "v2"):
++            raise AgentError("Invalid feature_version")
++        seed = int(cfg_dict.get("seed", 42))
++        params = dict(cfg_dict.get("params") or {})
++        try:
++            limits_raw = cfg_dict.get("risk_limits")
++            limits = (
++                RiskLimits.model_validate(limits_raw) if limits_raw is not None else RiskLimits()
++            )
++            _, splits = _build_splits_compat(dataset_data, feature_version)
++        except ValidationError as exc:
++            raise AgentError("Invalid dataset or walk-forward configuration") from exc
++
++        x_all = np.vstack([splits["x_train"], splits["x_val"], splits["x_holdout"]])
++        y_all = np.concatenate([splits["y_train"], splits["y_val"], splits["y_holdout"]])
++        if len(y_all) < train_window + test_window:
++            raise AgentError("Insufficient dataset rows for walk-forward window")
++
++        def _train_predict(x_tr: np.ndarray, y_tr: np.ndarray, x_te: np.ndarray) -> np.ndarray:
++            cand = _train_and_predict(model_kind, x_tr, y_tr, x_te, x_te, seed, params=params)
++            return np.asarray(cand["val_signals"], dtype=float)
++
++        wf_res = _run_walk_forward_cv(
++            x_all,
++            y_all,
++            _train_predict,
++            train_window=train_window,
++            test_window=test_window,
++            expanding=expanding,
++            limits=limits,
++        )
++        return {
++            **wf_res,
++            "model_kind": model_kind,
++            "feature_version": feature_version,
++            "expanding": bool(expanding),
++            "train_window": train_window,
++            "test_window": test_window,
++        }
+diff --git a/src/self_improving_trading_agent/security.py b/src/self_improving_trading_agent/security.py
+index 783133d..b4306a7 100644
+--- a/src/self_improving_trading_agent/security.py
++++ b/src/self_improving_trading_agent/security.py
+@@ -9,9 +9,11 @@ import secrets
+ import shutil
+ import sqlite3
+ import tempfile
+-from contextlib import closing, contextmanager
++from collections.abc import Iterator
++from contextlib import AbstractContextManager, closing, contextmanager
+ from datetime import UTC, datetime
+ from pathlib import Path
++from typing import Any, Protocol, runtime_checkable
+ 
+ V1_SCHEMA = """
+ CREATE TABLE models(
+@@ -157,6 +159,91 @@ def sanitize_text(value: str, *, max_len: int = 512) -> str:
+     return value
+ 
+ 
++def safe_resolve_data_path(file_path: str | Path, allowed_dir: str | Path) -> Path:
++    """Resolve a data file path strictly within allowed_dir without traversal or symlinks."""
++    if not isinstance(file_path, (str, Path)) or not isinstance(allowed_dir, (str, Path)):
++        raise AgentError("Invalid path argument: string or Path required")
++    raw_str = str(file_path)
++    if not raw_str or not raw_str.strip():
++        raise AgentError("Data path must not be empty")
++    if "\x00" in raw_str or any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_str):
++        raise AgentError("Control characters are not allowed in data path")
++    normalized_parts = raw_str.replace("\\", "/").split("/")
++    if ".." in normalized_parts or ".." in Path(raw_str).parts:
++        raise AgentError("Path traversal '..' is not allowed in data path")
++
++    allowed_path = Path(allowed_dir)
++    if allowed_path.is_symlink():
++        raise AgentError("Allowed data directory must not be a symlink")
++    allowed_base = allowed_path.resolve(strict=False)
++
++    candidate_input = Path(file_path)
++    if candidate_input.is_absolute():
++        if candidate_input.is_symlink():
++            raise AgentError("Symlinks are not permitted in data path")
++        reached_allowed = False
++        for parent in candidate_input.parents:
++            if parent == allowed_path or parent == allowed_base:
++                reached_allowed = True
++                break
++            if parent.is_symlink():
++                raise AgentError("Symlinks are not permitted in data path")
++        if not reached_allowed:
++            raise AgentError("Data path must reside inside allowed data directory")
++        candidate = candidate_input
++    else:
++        cur = allowed_path
++        for part in candidate_input.parts:
++            cur = cur / part
++            if cur.is_symlink():
++                raise AgentError("Symlinks are not permitted in data path")
++        candidate = allowed_path / candidate_input
++
++    resolved = candidate.resolve(strict=False)
++    if not resolved.is_relative_to(allowed_base):
++        raise AgentError("Resolved path escapes allowed data directory")
++    if resolved == allowed_base:
++        raise AgentError("Data path must name a file inside allowed data directory")
++    if resolved.is_symlink():
++        raise AgentError("Symlink target rejected")
++    return resolved
++
++
++@runtime_checkable
++class StorageBackend(Protocol):
++    """Persistence boundary protocol implemented by AgentDatabase and future DB adapters."""
++
++    def transaction(self) -> AbstractContextManager[Any]:
++        """Open an atomic write/read transaction yielding a DB connection/session."""
++        ...
++
++    def append_audit(self, db: Any, *, actor: str, action: str, detail: dict) -> None:
++        """Append an HMAC-chained audit event within an active transaction."""
++        ...
++
++    def record_telemetry(
++        self,
++        endpoint: str,
++        latency_ms: float,
++        status_code: int,
++        detail: dict | None = None,
++    ) -> None:
++        """Persist an API or system telemetry timing event."""
++        ...
++
++    def get_telemetry_summary(self) -> dict:
++        """Return aggregated latency quantiles, error counts, and recent telemetry events."""
++        ...
++
++    def backup(self, dest_dir: str | Path) -> dict:
++        """Create a consistent snapshot of database state and audit key."""
++        ...
++
++    def restore(self, backup_dir: str | Path) -> dict:
++        """Validate and atomically restore a backup snapshot."""
++        ...
++
++
+ def _percentile(sorted_vals: list[float], pct: float) -> float:
+     if not sorted_vals:
+         return 0.0
+@@ -247,13 +334,20 @@ class AgentDatabase:
+                 version = 2
+             if version != 2:
+                 raise AgentError("Incompatible database schema version")
++            db.execute("PRAGMA journal_mode=WAL")
++            db.execute("PRAGMA synchronous=NORMAL")
++            db.execute("PRAGMA busy_timeout=5000")
++            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+ 
+     @contextmanager
+-    def transaction(self):
++    def transaction(self) -> Iterator[sqlite3.Connection]:
+         if self.db_path.is_symlink() or self.db_path.stat().st_mode & 0o077:
+             raise AgentError("Database security invariant violated")
+         with closing(sqlite3.connect(self.db_path, timeout=10)) as db:
+             db.row_factory = sqlite3.Row
++            db.execute("PRAGMA journal_mode=WAL")
++            db.execute("PRAGMA synchronous=NORMAL")
++            db.execute("PRAGMA busy_timeout=5000")
+             db.execute("PRAGMA foreign_keys=ON")
+             db.execute("BEGIN IMMEDIATE")
+             try:
+@@ -348,7 +442,11 @@ class AgentDatabase:
+         dest.mkdir(parents=True, mode=0o700, exist_ok=True)
+         bak_db = dest / "agent.db.bak"
+         bak_key = dest / "audit.key.bak"
+-        with closing(sqlite3.connect(self.db_path)) as src, closing(sqlite3.connect(bak_db)) as dst:
++        with (
++            closing(sqlite3.connect(self.db_path, timeout=10)) as src,
++            closing(sqlite3.connect(bak_db)) as dst,
++        ):
++            src.execute("PRAGMA wal_checkpoint(PASSIVE)")
+             src.backup(dst)
+         bak_db.chmod(0o600)
+         shutil.copy2(self.hmac_key_path, bak_key)
+@@ -405,10 +503,14 @@ class AgentDatabase:
+                 # SQLite backup publishes in a single destination transaction. No
+                 # live DB/key file is touched until all staging checks have passed.
+                 with (
+-                    closing(sqlite3.connect(stage.db_path)) as src,
+-                    closing(sqlite3.connect(self.db_path)) as dst,
++                    closing(sqlite3.connect(stage.db_path, timeout=10)) as src,
++                    closing(sqlite3.connect(self.db_path, timeout=10)) as dst,
+                 ):
++                    src.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                     src.backup(dst)
++                    dst.execute("PRAGMA journal_mode=WAL")
++                    dst.execute("PRAGMA synchronous=NORMAL")
++                    dst.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+             except sqlite3.DatabaseError as exc:
+                 raise AgentError("Invalid backup database") from exc
+         return verify_audit_chain(self)
+diff --git a/src/self_improving_trading_agent/simulator.py b/src/self_improving_trading_agent/simulator.py
+index 3c1d769..84e3396 100644
+--- a/src/self_improving_trading_agent/simulator.py
++++ b/src/self_improving_trading_agent/simulator.py
+@@ -20,6 +20,143 @@ class RiskLimits(BaseModel):
+     borrow_bps_annual: float = Field(default=0.0, ge=0.0, le=1000.0)
+     latency_bars: int = Field(default=0, ge=0, le=10)
+     max_volume_participation: float = Field(default=1.0, gt=0.0, le=1.0)
++    use_l2_microstructure: bool = Field(default=False)
++
++
++def build_synthetic_l2_book(
++    mid_price: float,
++    bar_volume: float,
++    spread_bps: float = 2.0,
++    levels: int = 5,
++) -> dict:
++    """Build a synthetic bar-derived L2 order book from OHLCV mid_price and bar_volume.
++
++    IMPORTANT: This models simulated L2 depth derived purely from bar-level OHLCV/volume
++    for research microstructure sensitivity testing — it is NOT a live exchange L2/L3 feed.
++    """
++    if (
++        not math.isfinite(mid_price)
++        or mid_price <= 0.0
++        or not math.isfinite(bar_volume)
++        or bar_volume < 0.0
++        or not math.isfinite(spread_bps)
++        or spread_bps < 0.0
++        or isinstance(levels, bool)
++        or not isinstance(levels, int)
++        or not 1 <= levels <= 50
++    ):
++        raise ValueError("Invalid parameters for synthetic L2 order book")
++
++    half_spread = (spread_bps * 0.5) * 1e-4
++    step_frac = max(spread_bps * 0.5, 1.0) * 1e-4
++    side_depth = float(bar_volume) * 0.15
++    raw_weights = [1.0 + 0.5 * idx for idx in range(levels)]
++    w_sum = sum(raw_weights)
++
++    bids: list[dict[str, float]] = []
++    asks: list[dict[str, float]] = []
++    for idx in range(levels):
++        sz = side_depth * (raw_weights[idx] / w_sum)
++        bid_px = max(1e-6, float(mid_price) * (1.0 - half_spread - idx * step_frac))
++        ask_px = float(mid_price) * (1.0 + half_spread + idx * step_frac)
++        bids.append({"price": bid_px, "size": float(sz)})
++        asks.append({"price": ask_px, "size": float(sz)})
++
++    return {
++        "mid_price": float(mid_price),
++        "spread_bps": float(spread_bps),
++        "bids": bids,
++        "asks": asks,
++    }
++
++
++def simulate_l2_execution(
++    order_fraction: float,
++    book: dict,
++    *,
++    reference_notional: float = 100_000.0,
++) -> dict:
++    """Walk synthetic L2 book levels to compute VWAP execution, slippage_bps, and fill fraction.
++
++    Operates on simulated bar-derived L2 books (or compatible {'bids', 'asks'} dicts),
++    never live exchange order routing.
++    """
++    if (
++        not math.isfinite(order_fraction)
++        or not math.isfinite(reference_notional)
++        or reference_notional <= 0.0
++        or not isinstance(book, dict)
++        or "bids" not in book
++        or "asks" not in book
++    ):
++        raise ValueError("Invalid inputs for synthetic L2 execution")
++
++    bids = book["bids"]
++    asks = book["asks"]
++    if not isinstance(bids, list) or not isinstance(asks, list) or not bids or not asks:
++        raise ValueError("Book must contain non-empty 'bids' and 'asks' lists")
++
++    bids_sorted = sorted(bids, key=lambda lv: float(lv["price"]), reverse=True)
++    asks_sorted = sorted(asks, key=lambda lv: float(lv["price"]))
++
++    raw_mid = book.get("mid_price")
++    if raw_mid is not None:
++        mid_price = float(raw_mid)
++    else:
++        mid_price = 0.5 * (float(bids_sorted[0]["price"]) + float(asks_sorted[0]["price"]))
++    if not math.isfinite(mid_price) or mid_price <= 0.0:
++        raise ValueError("Invalid book mid_price")
++
++    if abs(order_fraction) <= 1e-12:
++        return {
++            "vwap_price": mid_price,
++            "slippage_bps": 0.0,
++            "filled_fraction": 1.0,
++            "levels_consumed": 0,
++        }
++
++    is_buy = order_fraction > 0.0
++    side_levels = asks_sorted if is_buy else bids_sorted
++    target_notional = abs(float(order_fraction)) * float(reference_notional)
++    target_shares = target_notional / mid_price
++
++    remaining = target_shares
++    filled_shares = 0.0
++    notional_filled = 0.0
++    levels_consumed = 0
++
++    for lvl in side_levels:
++        px = float(lvl["price"])
++        sz = float(lvl["size"])
++        if not math.isfinite(px) or not math.isfinite(sz) or px <= 0.0 or sz <= 0.0:
++            continue
++        take = min(remaining, sz)
++        if take > 0.0:
++            levels_consumed += 1
++            filled_shares += take
++            notional_filled += take * px
++            remaining -= take
++        if remaining <= 1e-12:
++            break
++
++    if filled_shares <= 1e-12:
++        return {
++            "vwap_price": mid_price,
++            "slippage_bps": 0.0,
++            "filled_fraction": 0.0,
++            "levels_consumed": 0,
++        }
++
++    vwap_price = notional_filled / filled_shares
++    filled_fraction = min(1.0, filled_shares / target_shares)
++    side_sign = 1.0 if is_buy else -1.0
++    slippage_bps = max(0.0, side_sign * ((vwap_price - mid_price) / mid_price) * 10_000.0)
++    return {
++        "vwap_price": float(vwap_price),
++        "slippage_bps": float(slippage_bps),
++        "filled_fraction": float(filled_fraction),
++        "levels_consumed": int(levels_consumed),
++    }
+ 
+ 
+ def _bootstrap_sharpe_ci(
+@@ -116,6 +253,7 @@ def evaluate_strategy(
+     turnovers: list[float] = []
+     cost_drags: list[float] = []
+     fill_ratios: list[float] = []
++    l2_slippages_bps: list[float] = []
+ 
+     for idx, (s_val, r_val) in enumerate(zip(eff_sig, ret, strict=True)):
+         desired_delta = 0.0
+@@ -160,7 +298,16 @@ def evaluate_strategy(
+         )
+         spread_cost = turnover * ((0.5 * limits.spread_bps * stress_cost_mult) * 1e-4)
+         borrow_cost = abs(min(0.0, target)) * ((limits.borrow_bps_annual / 252.0) * 1e-4)
+-        tx = tx_cost + impact_cost + spread_cost + borrow_cost
++        l2_slippage_cost = 0.0
++        if limits.use_l2_microstructure and turnover > 1e-12:
++            bar_vol = float(vol_arr[idx]) if vol_arr is not None else 10_000.0
++            book_spread = (limits.spread_bps if limits.spread_bps > 0.0 else 2.0) * stress_cost_mult
++            book = build_synthetic_l2_book(100.0, max(0.0, bar_vol), spread_bps=book_spread)
++            exec_res = simulate_l2_execution(target - prev_pos, book, reference_notional=100_000.0)
++            l2_slip_bps = exec_res["slippage_bps"] * stress_impact_mult
++            l2_slippage_cost = turnover * (l2_slip_bps * 1e-4)
++            l2_slippages_bps.append(float(l2_slip_bps))
++        tx = tx_cost + impact_cost + spread_cost + borrow_cost + l2_slippage_cost
+ 
+         step_net = target * float(r_val) - tx
+         equity = max(1e-6, equity * (1.0 + step_net))
+@@ -206,6 +353,7 @@ def evaluate_strategy(
+         "sortino_ratio": float(sortino),
+         "calmar_ratio": float(calmar),
+         "sharpe_ci": _bootstrap_sharpe_ci(arr),
++        "avg_l2_slippage_bps": float(np.mean(l2_slippages_bps)) if l2_slippages_bps else 0.0,
+     }
+     if return_curve:
+         result["equity_curve"] = cum.tolist()

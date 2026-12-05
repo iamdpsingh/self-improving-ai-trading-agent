@@ -1,5 +1,7 @@
 """Data-only inference artifacts; no pickle or executable model deserialization."""
 
+import math
+
 import numpy as np
 
 from .security import AgentError
@@ -7,6 +9,85 @@ from .security import AgentError
 SCHEMA = "trading-agent-predictor-v1"
 SCHEMA_V2 = "trading-agent-predictor-v2"
 _MAX_ENSEMBLE_DEPTH = 8
+
+
+def _as_f32_tensor(
+    weights: dict, key: str, expected_shape: tuple[int, ...] | None = None
+) -> np.ndarray:
+    if key not in weights:
+        raise ValueError(f"Missing weight tensor '{key}'")
+    raw = weights[key]
+    if isinstance(raw, bool):
+        raise ValueError(f"Invalid boolean weight '{key}'")
+    arr = np.asarray(raw, dtype=np.float32)
+    if expected_shape is not None and arr.shape != expected_shape:
+        raise ValueError(f"Invalid shape for '{key}': expected {expected_shape}, got {arr.shape}")
+    if not np.isfinite(arr).all():
+        raise ValueError(f"Nonfinite values in '{key}'")
+    return arr
+
+
+def _predict_temporal_attention(x: np.ndarray, weights: dict, n_features: int) -> np.ndarray:
+    """Pure-NumPy float32 causal feature-token self-attention + residual gated FFN inference."""
+    if not isinstance(weights, dict):
+        raise ValueError("Temporal attention weights must be a dict")
+    embed_w = _as_f32_tensor(weights, "embed_w")
+    if embed_w.ndim != 1 or embed_w.shape[0] < 1:
+        raise ValueError("Invalid embed_w shape")
+    d_model = int(embed_w.shape[0])
+    embed_b = _as_f32_tensor(weights, "embed_b", (d_model,))
+    pos_emb = _as_f32_tensor(weights, "pos_emb", (n_features, d_model))
+
+    wq = _as_f32_tensor(weights, "wq", (d_model, d_model))
+    bq = _as_f32_tensor(weights, "bq", (d_model,))
+    wk = _as_f32_tensor(weights, "wk", (d_model, d_model))
+    bk = _as_f32_tensor(weights, "bk", (d_model,))
+    wv = _as_f32_tensor(weights, "wv", (d_model, d_model))
+    bv = _as_f32_tensor(weights, "bv", (d_model,))
+    wo = _as_f32_tensor(weights, "wo", (d_model, d_model))
+    bo = _as_f32_tensor(weights, "bo", (d_model,))
+
+    ff1_w = _as_f32_tensor(weights, "ff1_w")
+    if ff1_w.ndim != 2 or ff1_w.shape[0] < 1 or ff1_w.shape[1] != d_model:
+        raise ValueError("Invalid ff1_w shape")
+    d_ff = int(ff1_w.shape[0])
+    ff1_b = _as_f32_tensor(weights, "ff1_b", (d_ff,))
+    ff2_w = _as_f32_tensor(weights, "ff2_w", (d_model, d_ff))
+    ff2_b = _as_f32_tensor(weights, "ff2_b", (d_model,))
+
+    head_w = _as_f32_tensor(weights, "head_w", (d_model,))
+    head_b = _as_f32_tensor(weights, "head_b", ())
+
+    x32 = x.astype(np.float32)
+    h = x32[:, :, None] * embed_w[None, None, :] + embed_b[None, None, :] + pos_emb[None, :, :]
+    q = h @ wq.T + bq
+    k = h @ wk.T + bk
+    v = h @ wv.T + bv
+
+    scale_attn = np.float32(math.sqrt(d_model))
+    scores = (q @ k.swapaxes(-1, -2)) / scale_attn
+    causal_mask = np.triu(np.ones((n_features, n_features), dtype=bool), k=1)
+    scores = np.where(causal_mask[None, :, :], np.float32(-1e9), scores)
+    scores_max = np.max(scores, axis=-1, keepdims=True)
+    exp_scores = np.exp(scores - scores_max)
+    attn = exp_scores / np.sum(exp_scores, axis=-1, keepdims=True)
+
+    context = attn @ v
+    h1 = h + (context @ wo.T + bo)
+
+    u = h1 @ ff1_w.T + ff1_b
+    u_neg = -np.abs(u)
+    exp_neg = np.exp(u_neg)
+    sig = np.where(
+        u >= np.float32(0.0),
+        np.float32(1.0) / (np.float32(1.0) + exp_neg),
+        exp_neg / (np.float32(1.0) + exp_neg),
+    )
+    gated = u * sig
+    h2 = h1 + (gated @ ff2_w.T + ff2_b)
+
+    pooled = np.mean(h2, axis=1)
+    return pooled @ head_w + head_b
 
 
 def _predict_artifact_impl(artifact: dict, rows, *, depth: int) -> np.ndarray:
@@ -111,6 +192,10 @@ def _predict_artifact_impl(artifact: dict, rows, *, depth: int) -> np.ndarray:
             raw += w * sig
         if total_weight <= 0.0:
             raise ValueError("Ensemble component weights must sum to a positive value")
+    elif framework == "pytorch_temporal_attention":
+        if schema != SCHEMA_V2:
+            raise ValueError("pytorch_temporal_attention requires trading-agent-predictor-v2")
+        raw = _predict_temporal_attention(x, weights, len(mean))
     else:
         raise ValueError("Unsupported predictor framework")
 

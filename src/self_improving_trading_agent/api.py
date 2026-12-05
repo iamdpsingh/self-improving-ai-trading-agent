@@ -5,29 +5,34 @@ import logging
 import secrets
 import sqlite3
 import time
+from pathlib import Path
+from typing import Literal
 
+import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sklearn.linear_model import ElasticNet, Ridge
 
+from .adapters import CSVBarAdapter, JSONBarAdapter, SQLiteBarAdapter
+from .cv import combinatorial_purged_cv
+from .data import CausalMarketDataset
 from .loop import TradingAgentEngine
+from .paper import PaperTradingManager
+from .portfolio import evaluate_portfolio
 from .security import (
     AgentDatabase,
     AgentError,
     AuthStore,
     redact_secrets,
+    safe_resolve_data_path,
     sanitize_identifier,
     sanitize_text,
     verify_audit_chain,
 )
-from .simulator import RiskLimits
+from .simulator import RiskLimits, evaluate_strategy
 
 logger = logging.getLogger(__name__)
-
-try:
-    from .paper import PaperTradingManager
-except ImportError:  # pragma: no cover - optional before module merge
-    PaperTradingManager = None  # type: ignore[assignment,misc]
 
 
 class PromoteRequest(BaseModel):
@@ -65,19 +70,164 @@ class PaperStepRequest(BaseModel):
     bars: list[dict] = Field(min_length=1, max_length=20_000)
 
 
-def create_app(root: str = ".local/trading_agent") -> FastAPI:
+class PortfolioEvaluateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    universe_bars: dict[str, list[dict]] = Field(min_length=2, max_length=50)
+    signals_by_symbol: dict[str, list[float]] = Field(min_length=2, max_length=50)
+    lookback: int = Field(default=40, ge=5, le=252)
+    max_leverage: float = Field(default=1.0, gt=0.0, le=5.0)
+    max_asset_weight: float = Field(default=0.35, gt=0.0, le=1.0)
+    max_drawdown: float = Field(default=0.25, gt=0.01, le=0.95)
+    cost_bps: float = Field(default=2.0, ge=0.0, le=100.0)
+    impact_bps: float = Field(default=1.0, ge=0.0, le=100.0)
+    risk_aversion: float = Field(default=2.0, gt=0.0, le=50.0)
+    turnover_penalty: float = Field(default=0.002, ge=0.0, le=1.0)
+    market_neutral: bool = True
+
+
+class CPCVRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dataset: dict
+    n_splits: int = Field(default=6, ge=3, le=12)
+    n_test_groups: int = Field(default=2, ge=1, le=6)
+    purge_bars: int = Field(default=2, ge=0, le=20)
+    embargo_bars: int = Field(default=2, ge=0, le=20)
+    feature_version: Literal["v1", "v2"] | None = None
+    model_kind: Literal["ridge", "elastic_net", "both"] = "both"
+    risk_limits: dict | None = None
+
+
+class WalkForwardRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dataset: dict
+    config: dict = Field(default_factory=lambda: {"experiment_id": "walk-forward"})
+    train_window: int = Field(default=80, ge=20, le=5000)
+    test_window: int = Field(default=20, ge=5, le=1000)
+    expanding: bool = True
+    model_kind: str = "ridge_alpha"
+
+
+class AdapterLoadRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    adapter: Literal["csv", "json", "sqlite"]
+    path: str = Field(min_length=1, max_length=512)
+    symbol: str | None = None
+    table: str = "market_bars"
+    align_late: bool = False
+
+
+def _safe_sharpe(signals: np.ndarray, returns: np.ndarray, limits: RiskLimits) -> float:
+    if len(signals) >= 10:
+        return float(evaluate_strategy(signals, returns, limits)["sharpe"])
+    pnl = np.asarray(signals, dtype=float) * np.asarray(returns, dtype=float)
+    std = float(np.std(pnl, ddof=1)) if len(pnl) > 1 else 0.0
+    return float((np.mean(pnl) / std) * np.sqrt(252.0)) if std > 1e-12 else 0.0
+
+
+def run_cpcv_report(
+    dataset_data: dict,
+    *,
+    n_splits: int = 6,
+    n_test_groups: int = 2,
+    purge_bars: int = 2,
+    embargo_bars: int = 2,
+    feature_version: str | None = None,
+    model_kind: Literal["ridge", "elastic_net", "both"] = "both",
+    risk_limits: RiskLimits | None = None,
+) -> dict:
+    """Run Combinatorial Purged CV on CausalMarketDataset using Ridge/ElasticNet candidates."""
+    if n_test_groups >= n_splits:
+        raise AgentError("n_test_groups must be smaller than n_splits")
+    if not isinstance(dataset_data, dict):
+        raise AgentError("Dataset must be a JSON object")
+
+    ds_payload = dict(dataset_data)
+    if feature_version is not None and "feature_version" in CausalMarketDataset.model_fields:
+        ds_payload["feature_version"] = feature_version
+    try:
+        dataset = CausalMarketDataset.model_validate(ds_payload)
+    except ValidationError as exc:
+        raise AgentError("Invalid dataset for CPCV") from exc
+
+    splits = dataset.build_features_and_splits()
+    x_cv = np.vstack([splits["x_train"], splits["x_val"]])
+    y_cv = np.concatenate([splits["y_train"], splits["y_val"]])
+    limits = risk_limits or RiskLimits()
+
+    candidates: list[tuple[str, str, dict]] = []
+    if model_kind in ("ridge", "both"):
+        candidates.extend(
+            [
+                ("ridge_a0.5", "ridge", {"alpha": 0.5}),
+                ("ridge_a2.0", "ridge", {"alpha": 2.0}),
+                ("ridge_a10.0", "ridge", {"alpha": 10.0}),
+            ]
+        )
+    if model_kind in ("elastic_net", "both"):
+        candidates.extend(
+            [
+                ("enet_a0.002", "elastic_net", {"alpha": 0.002, "l1_ratio": 0.5}),
+                ("enet_a0.01", "elastic_net", {"alpha": 0.01, "l1_ratio": 0.7}),
+            ]
+        )
+
+    def _train_eval(x_tr: np.ndarray, y_tr: np.ndarray, x_te: np.ndarray, y_te: np.ndarray) -> dict:
+        mean = np.mean(x_tr, axis=0)
+        std = np.std(x_tr, axis=0)
+        scale = np.where(std > 1e-12, std, 1.0)
+        x_tr_s = (x_tr - mean) / scale
+        x_te_s = (x_te - mean) / scale
+        is_sharpes: list[float] = []
+        oos_sharpes: list[float] = []
+        for _, kind, params in candidates:
+            if kind == "ridge":
+                model = Ridge(alpha=float(params["alpha"])).fit(x_tr_s, y_tr)
+            else:
+                model = ElasticNet(
+                    alpha=float(params["alpha"]),
+                    l1_ratio=float(params["l1_ratio"]),
+                    max_iter=2000,
+                    random_state=42,
+                ).fit(x_tr_s, y_tr)
+            tr_pred = model.predict(x_tr_s)
+            gain = 1.0 / max(float(np.std(tr_pred)), 1e-4)
+            sig_tr = np.tanh(tr_pred * gain)
+            sig_te = np.tanh(model.predict(x_te_s) * gain)
+            is_sharpes.append(_safe_sharpe(sig_tr, y_tr, limits))
+            oos_sharpes.append(_safe_sharpe(sig_te, y_te, limits))
+        return {"is_sharpes": is_sharpes, "oos_sharpes": oos_sharpes}
+
+    report = combinatorial_purged_cv(
+        x_cv,
+        y_cv,
+        _train_eval,
+        n_splits=n_splits,
+        n_test_groups=n_test_groups,
+        purge_bars=purge_bars,
+        embargo_bars=embargo_bars,
+    )
+    return {
+        "symbol": dataset.symbol,
+        "feature_version": splits.get("feature_version", "v1"),
+        "model_kind": model_kind,
+        "candidates_evaluated": [name for name, _, _ in candidates],
+        "samples": int(len(y_cv)),
+        **report,
+    }
+
+
+def create_app(
+    root: str = ".local/trading_agent", *, allowed_data_dir: str | Path | None = None
+) -> FastAPI:
     db = AgentDatabase(root)
     auth = AuthStore(root)
     engine = TradingAgentEngine(db)
-    paper_cls = PaperTradingManager
-    if paper_cls is None:
-        try:
-            from .paper import PaperTradingManager as _PaperTradingManager
-
-            paper_cls = _PaperTradingManager
-        except ImportError:  # pragma: no cover - optional before module merge
-            paper_cls = None
-    paper = paper_cls(db, engine) if paper_cls is not None else None
+    data_root = (
+        Path(allowed_data_dir) if allowed_data_dir is not None else (Path(root) / "datasets")
+    )
+    if not data_root.is_symlink():
+        data_root.mkdir(parents=True, mode=0o700, exist_ok=True)
+    paper = PaperTradingManager(db, engine)
     app = FastAPI(title="Self-Improving AI Trading Agent", version="0.3.0")
 
     def require(request: Request, perm: str) -> str:
@@ -90,8 +240,6 @@ def create_app(root: str = ".local/trading_agent") -> FastAPI:
             raise HTTPException(401, str(exc), headers={"WWW-Authenticate": "Bearer"}) from exc
 
     def require_paper():
-        if paper is None:
-            raise HTTPException(503, "Paper trading manager unavailable")
         return paper
 
     @app.middleware("http")
@@ -320,6 +468,124 @@ def create_app(root: str = ".local/trading_agent") -> FastAPI:
         mgr = require_paper()
         clean_sid = sanitize_identifier(session_id, field="session_id")
         return mgr.step_session(clean_sid, body.bars, actor=actor)
+
+    @app.post("/v1/portfolio/evaluate")
+    def evaluate_portfolio_route(body: PortfolioEvaluateRequest, request: Request):
+        require(request, "run_loop")
+        clean_universe = {
+            sanitize_identifier(sym, field="symbol"): bars
+            for sym, bars in body.universe_bars.items()
+        }
+        clean_signals = {
+            sanitize_identifier(sym, field="symbol"): sigs
+            for sym, sigs in body.signals_by_symbol.items()
+        }
+        return evaluate_portfolio(
+            clean_universe,
+            clean_signals,
+            lookback=body.lookback,
+            max_leverage=body.max_leverage,
+            max_asset_weight=body.max_asset_weight,
+            max_drawdown=body.max_drawdown,
+            cost_bps=body.cost_bps,
+            impact_bps=body.impact_bps,
+            risk_aversion=body.risk_aversion,
+            turnover_penalty=body.turnover_penalty,
+            market_neutral=body.market_neutral,
+        )
+
+    @app.post("/v1/cv/cpcv")
+    def run_cpcv_route(body: CPCVRequest, request: Request):
+        require(request, "run_loop")
+        limits = None
+        if body.risk_limits is not None:
+            try:
+                limits = RiskLimits.model_validate(body.risk_limits)
+            except ValidationError as exc:
+                raise AgentError("Invalid risk limits") from exc
+        try:
+            return run_cpcv_report(
+                body.dataset,
+                n_splits=body.n_splits,
+                n_test_groups=body.n_test_groups,
+                purge_bars=body.purge_bars,
+                embargo_bars=body.embargo_bars,
+                feature_version=body.feature_version,
+                model_kind=body.model_kind,
+                risk_limits=limits,
+            )
+        except NotImplementedError as exc:
+            raise HTTPException(501, str(exc)) from exc
+
+    @app.post("/v1/cv/walk-forward")
+    def run_walk_forward_route(body: WalkForwardRequest, request: Request):
+        actor = require(request, "run_loop")
+        wf_fn = getattr(engine, "run_walk_forward", None)
+        if wf_fn is None:
+            raise HTTPException(501, "Walk-forward engine method unavailable")
+        cfg = dict(body.config)
+        cfg.setdefault("experiment_id", "walk-forward")
+        if isinstance(cfg.get("experiment_id"), str):
+            cfg["experiment_id"] = sanitize_identifier(cfg["experiment_id"], field="experiment_id")
+        if isinstance(cfg.get("parent_experiment_id"), str):
+            cfg["parent_experiment_id"] = sanitize_identifier(
+                cfg["parent_experiment_id"], field="parent_experiment_id"
+            )
+        if isinstance(cfg.get("idempotency_key"), str):
+            cfg["idempotency_key"] = sanitize_identifier(
+                cfg["idempotency_key"], field="idempotency_key"
+            )
+        if isinstance(cfg.get("hypothesis_note"), str):
+            cfg["hypothesis_note"] = sanitize_text(cfg["hypothesis_note"], max_len=512)
+        cfg["actor"] = actor
+        clean_kind = sanitize_identifier(body.model_kind, field="model_kind")
+        return wf_fn(
+            body.dataset,
+            cfg,
+            train_window=body.train_window,
+            test_window=body.test_window,
+            expanding=body.expanding,
+            model_kind=clean_kind,
+        )
+
+    @app.post("/v1/adapters/load")
+    def load_adapter_route(body: AdapterLoadRequest, request: Request):
+        require(request, "read")
+        clean_symbol = (
+            sanitize_identifier(body.symbol, field="symbol") if body.symbol is not None else None
+        )
+        clean_table = sanitize_identifier(body.table, field="table")
+        resolved_path = safe_resolve_data_path(body.path, data_root)
+        try:
+            if body.adapter == "csv":
+                adapter = CSVBarAdapter(
+                    resolved_path,
+                    symbol=clean_symbol or "CSV",
+                    align_late=body.align_late,
+                )
+            elif body.adapter == "json":
+                adapter = JSONBarAdapter(
+                    resolved_path,
+                    symbol=clean_symbol,
+                    align_late=body.align_late,
+                )
+            else:
+                adapter = SQLiteBarAdapter(
+                    resolved_path,
+                    table=clean_table,
+                    symbol=clean_symbol,
+                    align_late=body.align_late,
+                )
+            bars = adapter.load_bars()
+        except FileNotFoundError as exc:
+            raise AgentError("Data file not found") from exc
+        return {
+            "adapter": body.adapter,
+            "symbol": clean_symbol or "LOADED",
+            "path": resolved_path.name,
+            "count": len(bars),
+            "bars": bars,
+        }
 
     @app.get("/v1/audit/verify")
     def verify_audit(request: Request):

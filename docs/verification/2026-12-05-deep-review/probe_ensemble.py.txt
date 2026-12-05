@@ -1,0 +1,19 @@
+import json, tempfile
+from pathlib import Path
+from self_improving_trading_agent.data import generate_regime_bars
+from self_improving_trading_agent.loop import TradingAgentEngine, LoopConfig, _build_splits_compat, _train_and_predict
+from self_improving_trading_agent.security import AgentDatabase
+case=Path(__file__).resolve().parent
+_,s=_build_splits_compat({'symbol':'SYNTH-CV','bars':generate_regime_bars(count=2400,seed=21,regime='mean_reverting')},'v1')
+components=[]
+for kind in ['ridge_alpha','elastic_net']:
+ cand=_train_and_predict(kind,s['x_train'],s['y_train'],s['x_val'],s['x_holdout'],42)
+ components.append((.5,{'model_id':kind,'cand_obj':cand}))
+cfg=LoopConfig(experiment_id='ensemble-cv-proof',enable_cpcv=True,max_pbo=0,min_cv_sharpe=0,min_positive_folds=1)
+with tempfile.TemporaryDirectory(prefix='ensemble-proof-',dir=case) as tmp:
+ engine=TradingAgentEngine(AgentDatabase(Path(tmp)))
+ r=engine._evaluate_candidate(spec={'kind':'weighted_ensemble','model_id':'weighted_ensemble_r2','components':components,'params':{'gain':.95},'rationale':'Independent CV gate probe'},round_num=2,splits=s,cfg=cfg,n_trials=3,base_val={'sharpe':0.})
+ out={k:v for k,v in r.items() if k!='cand_obj'}
+ out['requested_gates']={'enable_cpcv':True,'max_pbo':0,'min_positive_folds':1,'min_cv_sharpe':0}
+ (case/'independent-ensemble-results.json').write_text(json.dumps(out,indent=2))
+ print(json.dumps({k:out[k] for k in ['validation_passed','cv_metrics','cpcv_metrics','requested_gates']},indent=2))

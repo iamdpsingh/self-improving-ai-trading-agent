@@ -9,10 +9,12 @@ import time
 
 from fastapi.testclient import TestClient
 
+from self_improving_trading_agent.adapters import JSONBarAdapter
 from self_improving_trading_agent.api import create_app
 from self_improving_trading_agent.data import CausalMarketDataset, generate_regime_bars
 from self_improving_trading_agent.loop import TradingAgentEngine
 from self_improving_trading_agent.paper import PaperTradingManager
+from self_improving_trading_agent.portfolio import evaluate_portfolio
 from self_improving_trading_agent.security import (
     AgentDatabase,
     AgentError,
@@ -232,6 +234,38 @@ def main() -> None:
             "passed": True,
             "valid": audit["valid"],
             "event_count": audit["count"],
+        }
+
+        # 10. Multi-asset portfolio, CPCV/PBO, walk-forward, and local PIT adapter drill
+        from pathlib import Path
+
+        hist_path = Path(tmp) / "hist_mom.json"
+        hist_path.write_text(json.dumps({"symbol": "MOM", "bars": mom_bars}), encoding="utf-8")
+        loaded_bars = JSONBarAdapter(hist_path, symbol="MOM").load_bars()
+        assert len(loaded_bars) == len(mom_bars)
+
+        wf_res = eng.run_walk_forward(
+            {"symbol": "MOM", "bars": loaded_bars},
+            {"experiment_id": "drill-wf", "feature_version": "v2"},
+            train_window=60,
+            test_window=20,
+            model_kind="ridge_alpha",
+        )
+        assert wf_res["windows"] >= 2
+
+        port_res = evaluate_portfolio(
+            {"MOM": loaded_bars[:120], "MR": mr_bars[:120]},
+            {"MOM": [0.5] * 120, "MR": [-0.5] * 120},
+            lookback=30,
+            market_neutral=True,
+        )
+        assert abs(port_res["avg_net_exposure"]) < 1e-5
+        report["drills"]["institutional_portfolio_and_walk_forward"] = {
+            "passed": True,
+            "wf_windows": wf_res["windows"],
+            "wf_stitched_sharpe": round(wf_res["stitched_sharpe"], 4),
+            "portfolio_steps": port_res["steps"],
+            "portfolio_sharpe": round(port_res["sharpe"], 4),
         }
 
     print(json.dumps(report, indent=2, sort_keys=True))

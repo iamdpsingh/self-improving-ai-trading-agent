@@ -1,0 +1,214 @@
+{
+  "head": "e577b54ecddb6289f265b37b7f92ab53f9189add",
+  "dirty_snapshot": true,
+  "passed": true,
+  "checks": [
+    {
+      "check": "lock-check",
+      "command": [
+        "/opt/homebrew/bin/uv",
+        "lock",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 0.24
+    },
+    {
+      "check": "3.12-lint",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "."
+      ],
+      "exit_code": 0,
+      "seconds": 0.06
+    },
+    {
+      "check": "3.12-format",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/bin/python",
+        "-m",
+        "ruff",
+        "format",
+        "--check",
+        "."
+      ],
+      "exit_code": 0,
+      "seconds": 0.03
+    },
+    {
+      "check": "3.12-tests",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--cov=self_improving_trading_agent",
+        "--cov-report=term-missing",
+        "--cov-fail-under=90"
+      ],
+      "exit_code": 0,
+      "seconds": 26.81
+    },
+    {
+      "check": "3.12-smoke",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/bin/python",
+        "scripts/smoke.py"
+      ],
+      "exit_code": 0,
+      "seconds": 2.2
+    },
+    {
+      "check": "3.12-benchmark",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/bin/python",
+        "scripts/benchmark.py"
+      ],
+      "exit_code": 0,
+      "seconds": 2.31
+    },
+    {
+      "check": "3.12-acceptance_drills",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/bin/python",
+        "scripts/acceptance_drills.py"
+      ],
+      "exit_code": 0,
+      "seconds": 3.01
+    },
+    {
+      "check": "3.12-audit",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/bin/python",
+        "-m",
+        "pip_audit",
+        "--skip-editable",
+        "--format",
+        "json"
+      ],
+      "exit_code": 0,
+      "seconds": 0.42
+    },
+    {
+      "check": "3.12-build",
+      "command": [
+        "/opt/homebrew/bin/uv",
+        "build",
+        "--python",
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/self-improving-ai-trading-agent/.venv/bin/python",
+        "--out-dir",
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/build-3.12"
+      ],
+      "exit_code": 0,
+      "seconds": 1.18
+    },
+    {
+      "check": "3.13-sync",
+      "command": [
+        "/opt/homebrew/bin/uv",
+        "sync",
+        "--locked",
+        "--python",
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13"
+      ],
+      "exit_code": 0,
+      "seconds": 15.43
+    },
+    {
+      "check": "3.13-lint",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/bin/python",
+        "-m",
+        "ruff",
+        "check",
+        "."
+      ],
+      "exit_code": 0,
+      "seconds": 0.33
+    },
+    {
+      "check": "3.13-format",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/bin/python",
+        "-m",
+        "ruff",
+        "format",
+        "--check",
+        "."
+      ],
+      "exit_code": 0,
+      "seconds": 0.04
+    },
+    {
+      "check": "3.13-tests",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "--cov=self_improving_trading_agent",
+        "--cov-report=term-missing",
+        "--cov-fail-under=90"
+      ],
+      "exit_code": 0,
+      "seconds": 55.67
+    },
+    {
+      "check": "3.13-smoke",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/bin/python",
+        "scripts/smoke.py"
+      ],
+      "exit_code": 0,
+      "seconds": 2.23
+    },
+    {
+      "check": "3.13-benchmark",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/bin/python",
+        "scripts/benchmark.py"
+      ],
+      "exit_code": 0,
+      "seconds": 2.25
+    },
+    {
+      "check": "3.13-acceptance_drills",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/bin/python",
+        "scripts/acceptance_drills.py"
+      ],
+      "exit_code": 0,
+      "seconds": 3.19
+    },
+    {
+      "check": "3.13-audit",
+      "command": [
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/bin/python",
+        "-m",
+        "pip_audit",
+        "--skip-editable",
+        "--format",
+        "json"
+      ],
+      "exit_code": 0,
+      "seconds": 0.96
+    },
+    {
+      "check": "3.13-build",
+      "command": [
+        "/opt/homebrew/bin/uv",
+        "build",
+        "--python",
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/bin/python",
+        "--out-dir",
+        "/Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/build-3.13"
+      ],
+      "exit_code": 0,
+      "seconds": 0.49
+    }
+  ],
+  "source_changed_during_testing": []
+}

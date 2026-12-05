@@ -1,0 +1,19 @@
+{
+  "archive_integrity": "all manifest file hashes verified",
+  "removed_this_cleanup": [
+    "source",
+    "browsers",
+    "web-cache"
+  ],
+  "previously_removed": [
+    "environment-3.13",
+    "cache",
+    "tmp",
+    "pythons"
+  ],
+  "matching_audit_processes": [],
+  "filesystem": {
+    "free_bytes": 121187516416
+  },
+  "retained_bytes": 2363674
+}

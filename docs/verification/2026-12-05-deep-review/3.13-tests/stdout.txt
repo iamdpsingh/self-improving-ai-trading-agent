@@ -1,0 +1,81 @@
+......................................................                   [100%]
+=============================== warnings summary ===============================
+../environment-3.13/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+../environment-3.13/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_advanced.py::test_api_all_new_endpoints_and_error_paths
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/lib/python3.13/site-packages/pydantic/v1/errors.py:582: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x1155c9120>
+    class IPv4NetworkError(PydanticValueError):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_api_all_new_endpoints_and_error_paths
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/lib/python3.13/site-packages/pydantic/v1/errors.py:582: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x115866f20>
+    class IPv4NetworkError(PydanticValueError):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_api_all_new_endpoints_and_error_paths
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/lib/python3.13/site-packages/pydantic/v1/errors.py:582: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x1158666b0>
+    class IPv4NetworkError(PydanticValueError):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_advanced.py::test_api_all_new_endpoints_and_error_paths
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/lib/python3.13/site-packages/pydantic/v1/errors.py:582: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x1158671f0>
+    class IPv4NetworkError(PydanticValueError):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_institutional.py::test_loop_cpcv_walk_forward_and_security_wal_routes_cli
+  /Volumes/Work/Data Engineer Projects/YANTRIKA/.verification/project81-deep-2026-12-05-n148e8e9/environment-3.13/lib/python3.13/site-packages/torch/_tensor.py:1229: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x11599c400>
+    def __hash__(self):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_ui_and_api.py::test_fastapi_dashboard_route_and_console_api_integration
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/threading.py:843: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x11599c7c0>
+    def _newname(name_template):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_ui_and_api.py::test_fastapi_dashboard_route_and_console_api_integration
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/threading.py:843: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x115c2b2e0>
+    def _newname(name_template):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_ui_and_api.py::test_fastapi_dashboard_route_and_console_api_integration
+  /Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/threading.py:843: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x115c2ad40>
+    def _newname(name_template):
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform darwin, python 3.13.4-final-0 _______________
+
+Name                                            Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------
+src/self_improving_trading_agent/__init__.py       15      0   100%
+src/self_improving_trading_agent/adapters.py      199     50    75%   30, 39-40, 48, 58-59, 63, 74, 77, 82-90, 120, 128-129, 133, 136, 150, 162-163, 186-187, 191, 204, 210, 212-215, 221, 224-225, 227, 233, 235, 255, 267-268, 276, 279, 289, 296-299
+src/self_improving_trading_agent/api.py           350     33    91%   122-124, 140, 142, 146, 149-150, 258-259, 299-306, 339-349, 463, 502-505, 517-518, 525, 531, 535, 539, 561, 573, 580-581
+src/self_improving_trading_agent/artifacts.py     157      8    95%   18, 21, 24, 26, 33, 36, 52, 197
+src/self_improving_trading_agent/cli.py           203     37    82%   96, 127-134, 171, 177-182, 197-202, 209, 213, 220, 242, 246, 248, 251, 263, 266, 269, 279-280, 282, 285, 297, 303, 308-309, 312, 336-342, 349
+src/self_improving_trading_agent/cv.py            202     18    91%   142, 144, 151, 154, 176, 202, 207, 219, 227, 231, 257-261, 279, 281, 284
+src/self_improving_trading_agent/dashboard.py       5      0   100%
+src/self_improving_trading_agent/data.py          222      2    99%   59-60
+src/self_improving_trading_agent/loop.py          520     27    95%   94, 96, 99, 496, 579, 704, 726, 744, 891, 1017, 1096-1100, 1206-1217, 1336, 1338, 1346, 1355-1356, 1361
+src/self_improving_trading_agent/paper.py         236     12    95%   49-50, 70, 117, 220-221, 223, 297-298, 304, 426-427
+src/self_improving_trading_agent/portfolio.py     273     51    81%   20, 28, 33-34, 36, 38, 44, 72, 74, 76, 86-88, 101, 103, 112, 115, 117-123, 126, 133, 168, 195, 215, 218, 220, 223, 227, 230, 232, 234, 236, 269, 319, 329, 332, 337-346, 368, 370, 372, 374, 382
+src/self_improving_trading_agent/security.py      294     19    94%   165, 168, 170, 177, 183, 189-190, 192, 199, 204, 206, 208, 280, 287, 293, 330, 345, 484, 486
+src/self_improving_trading_agent/simulator.py     222      7    97%   48, 92, 97, 106, 108, 132, 143
+-----------------------------------------------------------------------------
+TOTAL                                            2898    264    91%
+Required test coverage of 90% reached. Total coverage: 90.89%
+54 passed, 10 warnings in 54.58s

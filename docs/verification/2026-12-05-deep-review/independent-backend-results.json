@@ -1,0 +1,210 @@
+{
+  "researcher_global_rollback": {
+    "direct_rollback_http": 403,
+    "create_http": 200,
+    "warmup_http": 200,
+    "shock_http": 200,
+    "shock": {
+      "session_id": "researcher-paper",
+      "status": "rolled_back",
+      "processed_count": 1,
+      "skipped_count": 0,
+      "equity": 43750.0,
+      "drawdown": 0.5625,
+      "position": 0.0,
+      "last_bar_ts": "2026-01-03T00:00:00.000000Z",
+      "risk_events": [
+        "auto_rollback_drawdown_breached"
+      ],
+      "halted": true,
+      "halt_reason": "auto_rollback_drawdown_breached",
+      "rollback_triggered": true,
+      "rollback_result": {
+        "rolled_back": true,
+        "active_model": "fixture-old",
+        "active_version": 1
+      },
+      "orders": [
+        {
+          "session_id": "researcher-paper",
+          "bar_ts": "2026-01-03T00:00:00.000000Z",
+          "signal": 0.75,
+          "target_pos": 0.75,
+          "filled_pos": 0.0,
+          "fill_cost": 0.0,
+          "step_pnl": -56250.0,
+          "equity": 43750.0,
+          "drawdown": 0.5625,
+          "risk_event": "auto_rollback_drawdown_breached",
+          "created_at": "2026-12-05T08:03:27.029139Z"
+        }
+      ]
+    },
+    "before": {
+      "model_id": "fixture-new",
+      "version": 1,
+      "reason": "controlled synthetic fixture setup",
+      "actor": "admin",
+      "activated_at": "2026-12-05T08:03:26.997471Z"
+    },
+    "after": {
+      "model_id": "fixture-old",
+      "version": 1,
+      "reason": "paper_auto_rollback:researcher-paper",
+      "actor": "researcher",
+      "activated_at": "2026-12-05T08:03:27.029802Z"
+    },
+    "authorization_boundary_failed": true
+  },
+  "outage_exposure_erased": {
+    "before": {
+      "auto_rollback_drawdown": 0.9,
+      "drawdown": 0.0,
+      "equity": 100000.0,
+      "feature_version": "v1",
+      "halt_reason": null,
+      "initial_capital": 100000.0,
+      "last_close": 100.0,
+      "max_stale_seconds": 86400.0,
+      "peak_equity": 100000.0,
+      "position": 0.75,
+      "processed_bars": 2,
+      "risk_limits": {
+        "borrow_bps_annual": 0.0,
+        "cost_bps": 0.0,
+        "impact_bps": 0.0,
+        "latency_bars": 0,
+        "max_daily_turnover": 2.0,
+        "max_drawdown": 0.9,
+        "max_leverage": 1.0,
+        "max_volume_participation": 1.0,
+        "spread_bps": 0.0,
+        "use_l2_microstructure": false
+      },
+      "risk_violations": 0,
+      "rollback_result": null,
+      "skipped_replays": 0,
+      "total_cost_drag": 0.0
+    },
+    "outage_result": {
+      "session_id": "outage-accounting",
+      "status": "halted",
+      "processed_count": 0,
+      "skipped_count": 0,
+      "equity": 100000.0,
+      "drawdown": 0.0,
+      "position": 0.0,
+      "last_bar_ts": "2026-01-02T00:00:00.000000Z",
+      "risk_events": [
+        "stale_market_data_outage"
+      ],
+      "halted": true,
+      "halt_reason": "stale_market_data_outage",
+      "rollback_triggered": false,
+      "rollback_result": null,
+      "orders": []
+    },
+    "expected_marked_equity_before_any_liquidation_fee": 43750.0,
+    "loss_omitted": true
+  },
+  "conflicting_replay": {
+    "skipped_count": 1,
+    "status": "rolled_back"
+  },
+  "future_volume_changes_past": {
+    "identical_prefix_length": 10,
+    "first_return_a": 0.005,
+    "first_return_b": 5e-06,
+    "prefix_invariance_failed": true,
+    "volumes_a": [
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0
+    ],
+    "volumes_b": [
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0,
+      100000.0
+    ]
+  },
+  "l2_partial_fill_ignored": {
+    "direct_book_fill": {
+      "vwap_price": 100.03500000000001,
+      "slippage_bps": 3.50000000000108,
+      "filled_fraction": 1.4999999999999997e-07,
+      "levels_consumed": 5
+    },
+    "simulator_fill_rate": 1.0,
+    "simulator_first_net_return": 0.009549999999999892,
+    "volume_constraint_failed": true
+  },
+  "portfolio_free_rebalance": {
+    "steps": 34,
+    "final_weights": {
+      "A": 0.35,
+      "B": -0.34999999999999987
+    },
+    "reported_total_turnover": 0.6999999999999998,
+    "initial_trade_turnover": 0.7,
+    "second_rebalance_needed_under_self_financing_weights": 0.033816425120772986,
+    "drifted_weights_before_second_rebalance": [
+      0.35507246376811596,
+      -0.321256038647343
+    ],
+    "understates_turnover": true
+  }
+}

@@ -1,0 +1,60 @@
+import json,math,tempfile,copy
+from pathlib import Path
+from datetime import datetime,timedelta,UTC
+import numpy as np
+from fastapi.testclient import TestClient
+from self_improving_trading_agent.api import create_app
+from self_improving_trading_agent.security import AgentDatabase,AuthStore,canonical_json,sha256_hex,now_utc
+from self_improving_trading_agent.loop import TradingAgentEngine
+from self_improving_trading_agent.paper import PaperTradingManager
+from self_improving_trading_agent.simulator import RiskLimits,evaluate_strategy,build_synthetic_l2_book,simulate_l2_execution
+from self_improving_trading_agent.portfolio import evaluate_portfolio
+case=Path(__file__).resolve().parent
+out={}
+def bar(day,close=100.):
+ ts=(datetime(2026,1,1,tzinfo=UTC)+timedelta(days=day)).isoformat().replace('+00:00','Z')
+ return {'timestamp':ts,'available_at':ts,'open':100.,'high':max(100.,close),'low':min(100.,close),'close':close,'volume':1000.}
+with tempfile.TemporaryDirectory(prefix='independent-backend-',dir=case) as tmp:
+ db=AgentDatabase(Path(tmp)/'agent');tokens=AuthStore(db.root).initialize();eng=TradingAgentEngine(db)
+ for name,signal in [('fixture-old',.25),('fixture-new',.75)]:
+  artifact={'schema':'trading-agent-predictor-v1','framework':'sklearn_ridge','model_id':name,'version':1,'mean':[0.]*6,'scale':[1.]*6,'gain':1.,'weights':{'coef':[0.]*6,'intercept':math.atanh(signal)}}
+  body=canonical_json(artifact)
+  with db.transaction() as c:c.execute('INSERT INTO models VALUES (?,?,?,?,?,?,?,?)',(name,1,'sklearn_ridge',sha256_hex(body.encode()),'{}',body,'validated',now_utc()))
+  eng.promote(name,1,actor='admin',reason='controlled synthetic fixture setup')
+ client=TestClient(create_app(str(db.root)));headers={'Authorization':'Bearer '+tokens['researcher']}
+ before=eng.list_models()['active_deployment']
+ direct=client.post('/v1/rollback',headers=headers,json={'reason':'unauthorized direct rollback'})
+ create=client.post('/v1/paper/sessions',headers=headers,json={'session_id':'researcher-paper','model_id':'fixture-new','version':1,'auto_rollback_drawdown':.05,'risk_limits':{'max_drawdown':.9,'cost_bps':0.,'impact_bps':0.}})
+ warm=client.post('/v1/paper/sessions/researcher-paper/step',headers=headers,json={'bars':[bar(0),bar(1)]})
+ shock=client.post('/v1/paper/sessions/researcher-paper/step',headers=headers,json={'bars':[bar(2,25.)]})
+ after=eng.list_models()['active_deployment']
+ out['researcher_global_rollback']={'direct_rollback_http':direct.status_code,'create_http':create.status_code,'warmup_http':warm.status_code,'shock_http':shock.status_code,'shock':shock.json(),'before':before,'after':after,'authorization_boundary_failed':direct.status_code==403 and before['model_id']!=after['model_id']}
+ mgr=PaperTradingManager(db,eng)
+ mgr.create_session('outage-accounting','fixture-new',1,auto_rollback_drawdown=.9,max_stale_seconds=86400,risk_limits={'max_drawdown':.9,'cost_bps':0.,'impact_bps':0.})
+ mgr.step_session('outage-accounting',[bar(0),bar(1)])
+ beforegap=mgr.get_session('outage-accounting')['state']
+ gap=mgr.step_session('outage-accounting',[bar(11,25.)])
+ expected=beforegap['equity']*(1+beforegap['position']*(25./beforegap['last_close']-1))
+ out['outage_exposure_erased']={'before':beforegap,'outage_result':gap,'expected_marked_equity_before_any_liquidation_fee':expected,'loss_omitted':abs(gap['equity']-expected)>1e-6 and gap['position']==0.}
+ # Replaying the same timestamp with different data is silently treated as a duplicate.
+ conflicting=bar(1,999.)
+ replay=mgr.step_session('researcher-paper',[conflicting])
+ out['conflicting_replay']={'skipped_count':replay['skipped_count'],'status':replay['status']}
+lim=RiskLimits(cost_bps=0.,impact_bps=0.,max_volume_participation=.25)
+sig=np.ones(30);returns=np.full(30,.01);va=np.full(30,100.);vb=va.copy();vb[10:]=100000.
+a=evaluate_strategy(sig,returns,lim,volumes=va,return_curve=True);b=evaluate_strategy(sig,returns,lim,volumes=vb,return_curve=True)
+out['future_volume_changes_past']={'identical_prefix_length':10,'first_return_a':a['net_returns'][0],'first_return_b':b['net_returns'][0],'prefix_invariance_failed':not np.allclose(a['net_returns'][:10],b['net_returns'][:10]),'volumes_a':va.tolist(),'volumes_b':vb.tolist()}
+book=build_synthetic_l2_book(100.,.001,2.)
+fill=simulate_l2_execution(1.,book,reference_notional=100000.)
+l2=evaluate_strategy(sig,returns,RiskLimits(cost_bps=0.,impact_bps=0.,spread_bps=2.,use_l2_microstructure=True),volumes=np.full(30,.001),return_curve=True)
+out['l2_partial_fill_ignored']={'direct_book_fill':fill,'simulator_fill_rate':l2['fill_rate'],'simulator_first_net_return':l2['net_returns'][0],'volume_constraint_failed':fill['filled_fraction']<1e-5 and l2['fill_rate']==1.}
+# Independent pre-trade marked-weight calculation for a constant target portfolio.
+universe={s:[] for s in ['A','B']}
+for i in range(40):
+ for s,r in [('A',.05),('B',-.05)]:
+  x=bar(i,100.*(1+r)**i);x['open']=x['close'];x['high']=x['close'];x['low']=x['close'];universe[s].append(x)
+port=evaluate_portfolio(universe,{'A':[1.]*40,'B':[-1.]*40},lookback=5,market_neutral=True,cost_bps=0.,impact_bps=0.,max_asset_weight=.35,turnover_penalty=0.)
+w=np.array([.35,-.35]);r=np.array([.05,-.05]);drifted=w*(1+r)/(1+float(w@r));needed=float(np.abs(w-drifted).sum())
+out['portfolio_free_rebalance']={'steps':port['steps'],'final_weights':port['final_weights'],'reported_total_turnover':port['avg_turnover']*port['steps'],'initial_trade_turnover':.7,'second_rebalance_needed_under_self_financing_weights':needed,'drifted_weights_before_second_rebalance':drifted.tolist(),'understates_turnover':port['avg_turnover']*port['steps']<.7+needed-1e-6}
+(case/'independent-backend-results.json').write_text(json.dumps(out,indent=2))
+print(json.dumps({k:{i:v for i,v in data.items() if i.endswith(('failed','ignored','omitted','turnover')) or i in ['prefix_invariance_failed','authorization_boundary_failed','volume_constraint_failed']} for k,data in out.items()},indent=2))

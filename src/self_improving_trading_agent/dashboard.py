@@ -1150,6 +1150,188 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         </div>
       </div>
     </section>
+
+    <!-- 5. Multi-Asset Portfolio, CPCV & Walk-Forward Analysis -->
+    <section id="section-portfolio" class="panel" aria-labelledby="title-portfolio">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <span class="panel-tag">Portfolio &amp; CV</span>
+          <h2 id="title-portfolio" class="panel-title">Multi-Asset Portfolio, CPCV &amp; Walk-Forward Analysis</h2>
+        </div>
+        <div class="row-actions">
+          <span id="port-pbo-badge" class="pill">PBO: —</span>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="grid-2">
+          <form id="portfolio-form" class="card-box">
+            <h3>Multi-Asset Portfolio Optimization</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label for="port-assets">Universe Assets</label>
+                <select id="port-assets">
+                  <option value="3">3 Assets</option>
+                  <option value="4" selected>4 Assets</option>
+                  <option value="5">5 Assets</option>
+                  <option value="6">6 Assets</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="port-bars">Bar Count</label>
+                <input id="port-bars" type="number" min="60" max="1000" value="160" />
+              </div>
+              <div class="field">
+                <label for="port-lookback">Cov Lookback</label>
+                <input id="port-lookback" type="number" min="10" max="200" value="40" />
+              </div>
+              <div class="field">
+                <label for="port-max-lev">Max Leverage</label>
+                <input id="port-max-lev" type="number" step="0.1" min="0.2" max="5.0" value="1.0" />
+              </div>
+              <div class="field">
+                <label for="port-max-wt">Max Asset Weight</label>
+                <input id="port-max-wt" type="number" step="0.05" min="0.1" max="1.0" value="0.35" />
+              </div>
+              <div class="field">
+                <label for="port-neutral">Market Neutral</label>
+                <select id="port-neutral">
+                  <option value="true" selected>True (Dollar Neutral)</option>
+                  <option value="false">False (Directional)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="port-seed">Seed</label>
+                <input id="port-seed" type="number" min="0" value="42" />
+              </div>
+              <div class="field">
+                <button type="submit" id="btn-run-portfolio" class="primary">Run Portfolio Opt</button>
+              </div>
+            </div>
+          </form>
+
+          <form id="cv-form" class="card-box">
+            <h3>CPCV / PBO &amp; Walk-Forward Check</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cv-regime">Regime</label>
+                <select id="cv-regime">
+                  <option value="predictable_momentum">predictable_momentum</option>
+                  <option value="mean_reverting">mean_reverting</option>
+                  <option value="random_walk">random_walk</option>
+                  <option value="crisis_shift">crisis_shift</option>
+                  <option value="volatility_clustering">volatility_clustering</option>
+                  <option value="flash_crash">flash_crash</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cv-bars">Bar Count</label>
+                <input id="cv-bars" type="number" min="120" max="1000" value="220" />
+              </div>
+              <div class="field">
+                <label for="cv-splits">CPCV Splits (N)</label>
+                <select id="cv-splits">
+                  <option value="4">4</option>
+                  <option value="6" selected>6</option>
+                  <option value="8">8</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cv-test-groups">Test Groups (k)</label>
+                <select id="cv-test-groups">
+                  <option value="1">1</option>
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cv-train-win">WF Train Window</label>
+                <input id="cv-train-win" type="number" min="30" max="500" value="80" />
+              </div>
+              <div class="field">
+                <label for="cv-test-win">WF Test Window</label>
+                <input id="cv-test-win" type="number" min="10" max="200" value="20" />
+              </div>
+              <div class="field">
+                <label for="cv-model-kind">WF Model</label>
+                <select id="cv-model-kind">
+                  <option value="ridge_alpha" selected>ridge_alpha</option>
+                  <option value="elastic_net">elastic_net</option>
+                  <option value="hist_gbm">hist_gbm</option>
+                  <option value="pytorch_mlp">pytorch_mlp</option>
+                </select>
+              </div>
+              <div class="field">
+                <button type="submit" id="btn-run-cv" class="amber">Run CPCV &amp; Walk-Forward</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="grid-5">
+          <div class="kpi-card">
+            <span class="kpi-label">Portfolio Sharpe</span>
+            <span id="port-sharpe" class="kpi-value">—</span>
+            <span id="port-ret" class="kpi-sub">Total Return: —</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Avg Turnover</span>
+            <span id="port-turnover" class="kpi-value">—</span>
+            <span id="port-dd" class="kpi-sub">Max DD: —</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Net Exposure</span>
+            <span id="port-net-exp" class="kpi-value">—</span>
+            <span id="port-gross-lev" class="kpi-sub">Gross Leverage: —</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">CPCV PBO</span>
+            <span id="cv-pbo" class="kpi-value">—</span>
+            <span id="cv-mean-oos" class="kpi-sub">Mean OOS Sharpe: —</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Stitched WF Sharpe</span>
+            <span id="wf-sharpe" class="kpi-value">—</span>
+            <span id="wf-degrad" class="kpi-sub">Degradation: —</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="chart-box">
+            <div class="chart-header">
+              <span>Final Portfolio Asset Weights</span>
+              <div class="chart-legend">
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--emerald);"></span>Long</span>
+                <span class="legend-item"><span class="legend-swatch" style="background:var(--rose);"></span>Short</span>
+              </div>
+            </div>
+            <div id="portfolio-weights-chart-container"></div>
+          </div>
+
+          <div class="chart-box">
+            <div class="chart-header">
+              <span>Portfolio Equity Curve</span>
+              <span id="portfolio-equity-meta" class="muted">0 steps</span>
+            </div>
+            <div id="portfolio-equity-chart-container"></div>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="max-height: 220px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>WF Window #</th>
+                <th>Window Sharpe</th>
+                <th>OOS Status</th>
+              </tr>
+            </thead>
+            <tbody id="wf-windows-tbody">
+              <tr><td colspan="3" class="empty-row">Run CPCV &amp; Walk-Forward check to inspect rolling out-of-sample windows.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -1174,6 +1356,9 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         health: null,
         audit: null,
         telemetry: null,
+        portfolioResult: null,
+        cpcvResult: null,
+        walkForwardResult: null,
         activityLog: [],
       };
 
@@ -1309,6 +1494,8 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         document.getElementById("btn-run-loop").disabled = !state.token || !canRun;
         document.getElementById("btn-create-paper").disabled = !state.token || !canRun;
         document.getElementById("btn-step-paper").disabled = !state.token || !canRun;
+        document.getElementById("btn-run-portfolio").disabled = !state.token || !canRun;
+        document.getElementById("btn-run-cv").disabled = !state.token || !canRun;
         if (!state.token) {
           document.getElementById("model-role-note").textContent = "Connect with a Bearer token to manage models";
         } else if (role === "viewer") {
@@ -1354,7 +1541,13 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         } else if (resp.ok && state.token) {
           if (path === "/v1/promote" || path === "/v1/rollback") {
             state.detectedRole = "admin";
-          } else if (path === "/v1/loop/run" || path.indexOf("/v1/paper/sessions") !== -1 && opts.method === "POST") {
+          } else if (
+            path === "/v1/loop/run" ||
+            (path.indexOf("/v1/paper/sessions") !== -1 && opts.method === "POST") ||
+            path === "/v1/portfolio/evaluate" ||
+            path === "/v1/cv/cpcv" ||
+            path === "/v1/cv/walk-forward"
+          ) {
             if (state.detectedRole !== "admin") state.detectedRole = "researcher";
           } else if (state.detectedRole === "unauthenticated") {
             state.detectedRole = "authenticated";
@@ -1906,6 +2099,246 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
         });
       }
 
+      function renderPortfolioWeightsChart(portRes) {
+        const container = document.getElementById("portfolio-weights-chart-container");
+        clearNode(container);
+        let items = [];
+        if (portRes && portRes.final_weights) {
+          if (Array.isArray(portRes.final_weights) && Array.isArray(portRes.symbols)) {
+            items = portRes.symbols.map(function (sym, idx) {
+              return { label: sym, weight: Number(portRes.final_weights[idx] || 0) };
+            });
+          } else if (typeof portRes.final_weights === "object") {
+            const syms = Array.isArray(portRes.symbols) && portRes.symbols.length
+              ? portRes.symbols
+              : Object.keys(portRes.final_weights);
+            items = syms.map(function (sym) {
+              return { label: sym, weight: Number(portRes.final_weights[sym] || 0) };
+            });
+          }
+        }
+        if (!items.length) {
+          container.appendChild(el("div", { class: "empty-row", text: "Run portfolio optimization to plot asset weights." }));
+          return;
+        }
+        const W = 580;
+        const H = 180;
+        const padL = 48;
+        const padR = 16;
+        const padT = 18;
+        const padB = 34;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const maxAbs = Math.max(0.1, Math.max.apply(null, items.map(function (i) { return Math.abs(i.weight); })) * 1.25);
+
+        function yOf(v) {
+          return padT + ((maxAbs - v) / (2 * maxAbs)) * plotH;
+        }
+
+        const svg = svgEl("svg", { class: "chart-svg", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Portfolio asset weights bar chart" });
+        const yZero = yOf(0);
+        [-maxAbs, 0, maxAbs].forEach(function (v) {
+          const y = yOf(v);
+          svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: v === 0 ? "#3f587d" : "#1e2c40", "stroke-width": v === 0 ? 1.2 : 1 }));
+          const lbl = svgEl("text", { x: padL - 6, y: y + 3, fill: "#64748b", "font-size": 9.5, "text-anchor": "end", "font-family": "monospace" });
+          lbl.textContent = (v * 100).toFixed(0) + "%";
+          svg.appendChild(lbl);
+        });
+
+        const slotW = plotW / items.length;
+        const barW = Math.min(48, Math.max(14, slotW * 0.58));
+        items.forEach(function (item, idx) {
+          const cx = padL + slotW * (idx + 0.5);
+          const x = cx - barW / 2;
+          const yVal = yOf(item.weight);
+          const yTop = Math.min(yZero, yVal);
+          const h = Math.max(2, Math.abs(yVal - yZero));
+          const fill = item.weight >= 0 ? "#10b981" : "#f43f5e";
+          svg.appendChild(svgEl("rect", { x: x, y: yTop, width: barW, height: h, rx: 3, fill: fill, opacity: "0.9" }));
+          const vTxt = svgEl("text", { x: cx, y: item.weight >= 0 ? (yTop - 4) : (yTop + h + 10), fill: "#e6edf7", "font-size": 9.5, "text-anchor": "middle", "font-family": "monospace" });
+          vTxt.textContent = (item.weight * 100).toFixed(1) + "%";
+          svg.appendChild(vTxt);
+          const xTxt = svgEl("text", { x: cx, y: H - 10, fill: "#94a3b8", "font-size": 10, "text-anchor": "middle", "font-family": "monospace" });
+          xTxt.textContent = item.label;
+          svg.appendChild(xTxt);
+        });
+        container.appendChild(svg);
+      }
+
+      function renderPortfolioAndCv() {
+        const p = state.portfolioResult;
+        const cpcv = state.cpcvResult;
+        const wf = state.walkForwardResult;
+
+        if (!p) {
+          document.getElementById("port-sharpe").textContent = "—";
+          document.getElementById("port-ret").textContent = "Total Return: —";
+          document.getElementById("port-turnover").textContent = "—";
+          document.getElementById("port-dd").textContent = "Max DD: —";
+          document.getElementById("port-net-exp").textContent = "—";
+          document.getElementById("port-gross-lev").textContent = "Gross Leverage: —";
+          document.getElementById("portfolio-equity-meta").textContent = "0 steps";
+          renderPortfolioWeightsChart(null);
+          renderLineSvg("portfolio-equity-chart-container", [], { label: "Portfolio equity curve" });
+        } else {
+          document.getElementById("port-sharpe").textContent = fmtNum(p.sharpe, 3);
+          document.getElementById("port-ret").textContent = "Total Return: " + fmtPct(p.total_return);
+          document.getElementById("port-turnover").textContent = fmtNum(p.avg_turnover, 3);
+          document.getElementById("port-dd").textContent = "Max DD: " + fmtPct(p.max_drawdown);
+          document.getElementById("port-net-exp").textContent = fmtNum(p.avg_net_exposure, 4);
+          document.getElementById("port-gross-lev").textContent = "Gross Leverage: " + fmtNum(p.avg_gross_leverage, 3);
+          document.getElementById("portfolio-equity-meta").textContent = (p.steps ?? 0) + " steps · " + (p.symbols ? p.symbols.join(", ") : "");
+          renderPortfolioWeightsChart(p);
+          renderLineSvg("portfolio-equity-chart-container", p.equity_curve || [], {
+            label: "Portfolio equity curve",
+            stroke: "#10b981",
+            fill: "rgba(16, 185, 129, 0.14)",
+            format: function (v) { return v.toFixed(3); },
+          });
+        }
+
+        const pboBadge = document.getElementById("port-pbo-badge");
+        if (!cpcv) {
+          document.getElementById("cv-pbo").textContent = "—";
+          document.getElementById("cv-mean-oos").textContent = "Mean OOS Sharpe: —";
+          pboBadge.className = "pill";
+          pboBadge.textContent = "PBO: —";
+        } else {
+          const pboVal = Number(cpcv.pbo ?? 1.0);
+          document.getElementById("cv-pbo").textContent = fmtPct(pboVal, 1);
+          document.getElementById("cv-mean-oos").textContent = "Mean OOS Sharpe: " + fmtNum(cpcv.mean_oos_sharpe, 3) + " (" + (cpcv.n_combinations ?? 0) + " splits)";
+          pboBadge.className = "pill " + (pboVal <= 0.30 ? "ok" : (pboVal <= 0.50 ? "warn" : "err"));
+          pboBadge.textContent = "PBO: " + fmtPct(pboVal, 1);
+        }
+
+        const wfBody = document.getElementById("wf-windows-tbody");
+        clearNode(wfBody);
+        if (!wf) {
+          document.getElementById("wf-sharpe").textContent = "—";
+          document.getElementById("wf-degrad").textContent = "Degradation: —";
+          wfBody.appendChild(el("tr", null, el("td", { colspan: 3, class: "empty-row", text: "Run CPCV & Walk-Forward check to inspect rolling out-of-sample windows." })));
+        } else {
+          document.getElementById("wf-sharpe").textContent = fmtNum(wf.stitched_sharpe, 3);
+          document.getElementById("wf-degrad").textContent = "Degradation: " + fmtNum(wf.degradation_ratio, 3);
+          const wins = Array.isArray(wf.window_sharpes) ? wf.window_sharpes : [];
+          if (!wins.length) {
+            wfBody.appendChild(el("tr", null, el("td", { colspan: 3, class: "empty-row", text: "No walk-forward windows produced." })));
+          } else {
+            wins.forEach(function (ws, idx) {
+              const sVal = Number(ws);
+              wfBody.appendChild(el("tr", null, [
+                el("td", { class: "mono", text: "Window " + (idx + 1) }),
+                el("td", { class: "mono " + (sVal > 0 ? "text-ok" : "text-err"), text: fmtNum(sVal, 3) }),
+                el("td", null, statusBadge(sVal > 0 ? "passed" : "rejected")),
+              ]));
+            });
+          }
+        }
+      }
+
+      function buildCausalSignalsFromBars(bars) {
+        return bars.map(function (b, idx) {
+          const look = Math.max(0, idx - 5);
+          const ref = Number(bars[look].close || b.close);
+          const ret5 = (Number(b.close) - ref) / Math.max(ref, 1e-8);
+          return Number(Math.tanh(ret5 * 20.0).toFixed(6));
+        });
+      }
+
+      async function handleRunPortfolio(evt) {
+        evt.preventDefault();
+        const nAssets = Number(document.getElementById("port-assets").value || 4);
+        const count = Number(document.getElementById("port-bars").value || 160);
+        const lookback = Number(document.getElementById("port-lookback").value || 40);
+        const maxLev = Number(document.getElementById("port-max-lev").value || 1.0);
+        const maxWt = Number(document.getElementById("port-max-wt").value || 0.35);
+        const marketNeutral = document.getElementById("port-neutral").value === "true";
+        const seed = Number(document.getElementById("port-seed").value || 42);
+
+        const names = ["ALPHA", "BETA", "GAMMA", "DELTA", "EPSILON", "ZETA"].slice(0, nAssets);
+        const regimes = ["predictable_momentum", "mean_reverting", "volatility_clustering", "predictable_momentum", "mean_reverting", "random_walk"];
+        const universeBars = {};
+        const signalsBySymbol = {};
+        names.forEach(function (sym, idx) {
+          const bars = generateSyntheticBars(regimes[idx % regimes.length], count, seed + idx * 17);
+          universeBars[sym] = bars;
+          signalsBySymbol[sym] = buildCausalSignalsFromBars(bars);
+        });
+
+        const btn = document.getElementById("btn-run-portfolio");
+        btn.disabled = true;
+        btn.textContent = "Optimizing...";
+        try {
+          state.portfolioResult = await apiFetch("/v1/portfolio/evaluate", {
+            method: "POST",
+            body: JSON.stringify({
+              universe_bars: universeBars,
+              signals_by_symbol: signalsBySymbol,
+              lookback: lookback,
+              max_leverage: maxLev,
+              max_asset_weight: maxWt,
+              market_neutral: marketNeutral,
+            }),
+          });
+          renderPortfolioAndCv();
+          showBanner("Portfolio optimization completed (" + names.length + " assets, Sharpe " + fmtNum(state.portfolioResult.sharpe, 3) + ").", "success");
+        } catch (err) {
+          showBanner("Portfolio evaluation failed: " + err.message, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Run Portfolio Opt";
+          updateRoleUI();
+        }
+      }
+
+      async function handleRunCv(evt) {
+        evt.preventDefault();
+        const regime = document.getElementById("cv-regime").value;
+        const count = Number(document.getElementById("cv-bars").value || 220);
+        const nSplits = Number(document.getElementById("cv-splits").value || 6);
+        const nTestGroups = Number(document.getElementById("cv-test-groups").value || 2);
+        const trainWin = Number(document.getElementById("cv-train-win").value || 80);
+        const testWin = Number(document.getElementById("cv-test-win").value || 20);
+        const modelKind = document.getElementById("cv-model-kind").value;
+
+        const dataset = {
+          symbol: regime.toUpperCase().slice(0, 12),
+          bars: generateSyntheticBars(regime, count, 42),
+        };
+        const btn = document.getElementById("btn-run-cv");
+        btn.disabled = true;
+        btn.textContent = "Evaluating...";
+        try {
+          state.cpcvResult = await apiFetch("/v1/cv/cpcv", {
+            method: "POST",
+            body: JSON.stringify({
+              dataset: dataset,
+              n_splits: nSplits,
+              n_test_groups: nTestGroups,
+            }),
+          });
+          state.walkForwardResult = await apiFetch("/v1/cv/walk-forward", {
+            method: "POST",
+            body: JSON.stringify({
+              dataset: dataset,
+              config: { experiment_id: "ui-wf-" + Date.now() },
+              train_window: trainWin,
+              test_window: testWin,
+              expanding: true,
+              model_kind: modelKind,
+            }),
+          });
+          renderPortfolioAndCv();
+          showBanner("CPCV & Walk-Forward check complete (PBO " + fmtPct(state.cpcvResult.pbo, 1) + ", Stitched WF Sharpe " + fmtNum(state.walkForwardResult.stitched_sharpe, 3) + ").", "success");
+        } catch (err) {
+          showBanner("CPCV / Walk-Forward failed: " + err.message, "error");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Run CPCV & Walk-Forward";
+          updateRoleUI();
+        }
+      }
+
       function populateSelectors() {
         const expSel = document.getElementById("experiment-select");
         const prevExp = expSel.value;
@@ -2200,6 +2633,8 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
       document.getElementById("loop-form").addEventListener("submit", handleRunLoop);
       document.getElementById("paper-create-form").addEventListener("submit", handleCreatePaper);
       document.getElementById("paper-step-form").addEventListener("submit", handleStepPaper);
+      document.getElementById("portfolio-form").addEventListener("submit", handleRunPortfolio);
+      document.getElementById("cv-form").addEventListener("submit", handleRunCv);
 
       document.getElementById("btn-load-experiment").addEventListener("click", function () {
         loadExperiment(document.getElementById("experiment-select").value);
@@ -2238,6 +2673,7 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
       updateRoleUI();
       renderPaperSession();
       renderExperiment();
+      renderPortfolioAndCv();
       refreshHealth().then(function () {
         if (state.token) refreshAuthenticatedData();
       });
