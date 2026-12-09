@@ -1,0 +1,117 @@
+{
+  "status": "VERIFIED_LOCAL_MATRIX",
+  "component_id": 81,
+  "base_commit": "5730c2621a6e03350b6a7d2b2e96ddf61ce0af06",
+  "full_project_acceptance": "OPEN",
+  "operating_scope": "local, free public sources/free tiers, deterministic models by default",
+  "tests_py312": 123,
+  "coverage_py312": 91.27329192546584,
+  "checks": [
+    {
+      "check": "lint",
+      "command": [
+        "$PROJECT/.venv/bin/ruff",
+        "check",
+        "."
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "format",
+      "command": [
+        "$PROJECT/.venv/bin/ruff",
+        "format",
+        "--check",
+        "."
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "smoke",
+      "command": [
+        "$PROJECT/.venv/bin/python",
+        "scripts/smoke.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "benchmark",
+      "command": [
+        "$PROJECT/.venv/bin/python",
+        "scripts/benchmark.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "recovery",
+      "command": [
+        "$PROJECT/.venv/bin/python",
+        "scripts/acceptance_drills.py"
+      ],
+      "exit_code": 0
+    },
+    {
+      "check": "build",
+      "command": [
+        "$WORKSPACE/option-pricer/.venv/bin/python",
+        "-m",
+        "hatchling",
+        "build",
+        "-t",
+        "wheel",
+        "-t",
+        "sdist"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "source_files": {
+    "src/self_improving_trading_agent/__init__.py": "0112a1b05f372f71e3e9b1fe88a94fcd327c4226d89f1dd47125ec8a3a9f5e11",
+    "src/self_improving_trading_agent/adapters.py": "e027d8d97b4ec38822a4fb82839f38ac5530524e088934c828ee0c2b161b5fa1",
+    "src/self_improving_trading_agent/api.py": "fafc0f4b8cab9e95449fdf65c56d981ff6afd971349b24eaf3c1282b2e3c5218",
+    "src/self_improving_trading_agent/artifacts.py": "bd90fd7fb07d18a374904e011f4ae9b27d318703cce65699f01b583b772fcc38",
+    "src/self_improving_trading_agent/cli.py": "6fef09be6bf9fdcfbbd4b044e0cdf9556b9e28e08b83d10fb9932382e398a115",
+    "src/self_improving_trading_agent/cv.py": "513a0e645531ca4e5db31f9c0a47adb20530a00ff8af80599a0b93de37738246",
+    "src/self_improving_trading_agent/dashboard.py": "e73e1348338a206b12d3d6c1c0b145fb588d42c81197cf9dcb0f9e3de754938a",
+    "src/self_improving_trading_agent/data.py": "253a98da1702b0ca388bc809ba4e99a407f086e5db5b9a6f3982fa23f9dad351",
+    "src/self_improving_trading_agent/ledger.py": "4b224f7a6b26b063662d8d94091cac27b2ca238620646cf2a3d2f985be823f35",
+    "src/self_improving_trading_agent/loop.py": "ccac2672a975f93f898770facadc69977755a9fd2afc4b687c4becd3744f46cc",
+    "src/self_improving_trading_agent/paper.py": "5590551eff1d24df2a1ea69af835b9cb8bdffe88412533c3a130159c35f532c1",
+    "src/self_improving_trading_agent/portfolio.py": "b57d6a2518c83ffa09a340079dd67fa1139fca4407b63b0a366ad2ada076f0a0",
+    "src/self_improving_trading_agent/security.py": "c6c6c8513107dfa2be87eb4d24c1071f378806cdec65f37e1982548f59cda5f1",
+    "src/self_improving_trading_agent/simulator.py": "e95c3076d0b2bd4a0648970c07809e1409ad6dcfdfcfbe13bcb50ff6afe6ce32",
+    "tests/test_advanced.py": "216826e29d89b79d40d07a85a4d6a78db20e32226843cb4f69733f785d3e6d51",
+    "tests/test_agent.py": "773e58898bc710d4c45f59964e40fd1da0acd68fe6cb5468c9fba2e5efc3cd77",
+    "tests/test_exact_ledger.py": "c87399def8758eadb6ab4cfd390d712f670c180f85afa3a6cecf3ecf4eb9d9ae",
+    "tests/test_fintech_boundaries.py": "15807f84c2a9de9b462174c9975613b63af2f00a2768b27a020327b422a63df0",
+    "tests/test_institutional.py": "db6fea88ee48b1afc5470005a1b4ec635869d516bb6aa0604e25d4d8a1287b8a",
+    "tests/test_reference_bundle.py": "0b7601e7b49ad9857da03c97be5fec6d9e8445809f9c6a08b19bb2456f556af8",
+    "tests/test_regressions.py": "d2003a879d2ed561f53a973535f550ec1ad9d0022e2413853fc4907cd9840ea0",
+    "tests/test_restore_regressions.py": "f5a2fb4ef71e054229cb72f587d19fb1205010909dfac5630bcfe3d303059be2",
+    "tests/test_review_regressions.py": "b127e6606d96cc59e4d5cfd8c5007fa6d928002c95c1b4796a4189cd322a0c69",
+    "tests/test_ui_and_api.py": "f54cb1b50384a29705b4fe61524c833115634ed526fa6dd134da66fca763489c",
+    "schemas/ledger-policy-v1.json": "7d8066ac3968e35b2357c6daea236b526959a5b2e0990a07df8e3f822aa00d9f",
+    "schemas/ledger-request-v1.json": "fce527751f46e565c1bdca5d97e8ae677fa8d223350eb801766f4d8407bdfbec",
+    "examples/ledger/MANIFEST.json": "21324cf4ed34e3b863acc6201504bb1c662775b6ca3cf2fe3827afbb0ab05a95",
+    "examples/ledger/expected.json": "0a1fd4001a4e68157d7f1fb6af79ddf1621ce47f171f4bfb9df4e3148a4aad6d",
+    "examples/ledger/policy.json": "0395a5297b7fee285865786fb7ae8af004be72a9cc03ac99fc35a2d7b09fe0a3",
+    "examples/ledger/request.json": "ddaa5dc0d3cd14a8d672b0e3273bbd2ee654cf3427866bc8c916df07bbfd6d6f",
+    "examples/retrained-reference-2026-12-05/README.md": "4eb64e826accdf88337bb1119fca4c6418881b1bbf1ce967a98ae4b8c695cb1f",
+    "examples/retrained-reference-2026-12-05/acceptance.json": "27e51bc034758137ef8fade75197ca48f70e5fd5d7cbd41fa2c634b1c1cf5d6b",
+    "examples/retrained-reference-2026-12-05/config.json": "2365cb6516d29e795a2eaa22898195f2deaa52b8b2a32b1944347f404bb43192",
+    "examples/retrained-reference-2026-12-05/hist_gbm-reload-check.json": "610fb994b92990337c56d5e92637e326fe7050948226b9b65418daf139da55ec",
+    "examples/retrained-reference-2026-12-05/hist_gbm.json": "2a8c39b170fab0aa5ca79dcb13ef2bad244d0e020ae3fa78827475ea3104a538",
+    "examples/retrained-reference-2026-12-05/manifest.json": "c6d49df3029b83899e9270ae5b9d1ca25d98c055c65028b08b08a3d0fbb8b2ca",
+    "examples/retrained-reference-2026-12-05/pytorch_mlp-reload-check.json": "fed38f3d6dce0ffb9a64f715dbec520e207bce2469c34ea17f629097a3314756",
+    "examples/retrained-reference-2026-12-05/pytorch_mlp.json": "785e654e6917757e9d79140c22b26f778f983ba3eff9bc127146e264be792cce",
+    "examples/retrained-reference-2026-12-05/ridge_alpha-reload-check.json": "984df407d604ce954439c8d6d5746dfb52a4a6e2b7dc543b829b5097ade9b433",
+    "examples/retrained-reference-2026-12-05/ridge_alpha.json": "f2656a5b9a1db6a54262ec74b23b27e3b1240a5975d47735a0d3d261fd6633ce",
+    "examples/retrained-reference-2026-12-05/synthetic-dataset.json": "6d48d326f1428cbf4e0e22447df8adee5a91c144110ca3048b4f8251bd4c1d0b",
+    "pyproject.toml": "de48b4dd41d1b858b36c9b8bda4ff603ff624cf18e3caedb01ac8203a35097f9",
+    "uv.lock": "7980b6a76d845978c9b936923553b15f6578763aa92acfe4557e458254f3a355"
+  },
+  "source_tree_sha256": "0db6c87d2bd2eea29c656f1ff0d51afd870eda090827e0b596de554afbcb7657",
+  "python313_status": "PASS",
+  "note": "Original staging commands use portable path placeholders. The 3.13 suite ran on the checkout. Provider qualification remains open.",
+  "tests_py313": 123
+}

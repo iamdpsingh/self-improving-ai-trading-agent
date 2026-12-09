@@ -10,6 +10,7 @@ import uvicorn
 from .adapters import CSVBarAdapter, JSONBarAdapter, SQLiteBarAdapter
 from .api import create_app, run_cpcv_report
 from .data import generate_regime_bars
+from .ledger import load_ledger_json, reconcile_ledger
 from .loop import TradingAgentEngine
 from .paper import PaperTradingManager
 from .portfolio import evaluate_portfolio
@@ -39,6 +40,7 @@ def main():
             "promote",
             "rollback",
             "predict",
+            "ledger-reconcile",
             "paper-start",
             "paper-step",
             "portfolio-eval",
@@ -53,6 +55,8 @@ def main():
         ],
     )
     p.add_argument("--root", default=os.environ.get("TRADING_AGENT_ROOT", ".local/trading_agent"))
+    p.add_argument("--ledger-policy")
+    p.add_argument("--principal", default="operator")
     p.add_argument("--data-dir")
     p.add_argument("--file")
     p.add_argument("--out")
@@ -171,6 +175,19 @@ def main():
                 raise AgentError("Predict file must contain a rows list or {'rows': [...]}")
             signals = engine.predict(model_id, args.version, rows)
             result = {"model_id": model_id, "version": args.version, "signals": signals}
+        elif args.command == "ledger-reconcile":
+            if not args.file or not args.ledger_policy:
+                raise AgentError("--file and --ledger-policy are required")
+            try:
+                result = reconcile_ledger(
+                    load_ledger_json(args.file),
+                    load_ledger_json(args.ledger_policy),
+                    args.principal,
+                )
+            except (ValueError, OSError, ArithmeticError, RecursionError) as exc:
+                raise AgentError(
+                    "Invalid, unauthorized, stale or unreconcilable ledger input"
+                ) from exc
         elif args.command == "paper-start":
             paper_cls = PaperTradingManager
             if paper_cls is None:

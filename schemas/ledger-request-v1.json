@@ -1,0 +1,622 @@
+{
+  "$defs": {
+    "Cash": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "effective_at": {
+          "title": "Effective At",
+          "type": "string"
+        },
+        "published_at": {
+          "title": "Published At",
+          "type": "string"
+        },
+        "captured_at": {
+          "title": "Captured At",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "rights": {
+          "enum": [
+            "synthetic",
+            "public",
+            "licensed",
+            "unknown"
+          ],
+          "title": "Rights",
+          "type": "string"
+        },
+        "kind": {
+          "const": "cash",
+          "title": "Kind",
+          "type": "string"
+        },
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "amount": {
+          "title": "Amount",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "sequence",
+        "effective_at",
+        "published_at",
+        "captured_at",
+        "source_id",
+        "rights",
+        "kind",
+        "currency",
+        "amount"
+      ],
+      "title": "Cash",
+      "type": "object"
+    },
+    "Dividend": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "effective_at": {
+          "title": "Effective At",
+          "type": "string"
+        },
+        "published_at": {
+          "title": "Published At",
+          "type": "string"
+        },
+        "captured_at": {
+          "title": "Captured At",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "rights": {
+          "enum": [
+            "synthetic",
+            "public",
+            "licensed",
+            "unknown"
+          ],
+          "title": "Rights",
+          "type": "string"
+        },
+        "kind": {
+          "const": "dividend",
+          "title": "Kind",
+          "type": "string"
+        },
+        "instrument": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Instrument",
+          "type": "string"
+        },
+        "per_unit": {
+          "ge": 0,
+          "title": "Per Unit",
+          "type": "string"
+        },
+        "record_at": {
+          "title": "Record At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "sequence",
+        "effective_at",
+        "published_at",
+        "captured_at",
+        "source_id",
+        "rights",
+        "kind",
+        "instrument",
+        "per_unit",
+        "record_at"
+      ],
+      "title": "Dividend",
+      "type": "object"
+    },
+    "FX": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "effective_at": {
+          "title": "Effective At",
+          "type": "string"
+        },
+        "published_at": {
+          "title": "Published At",
+          "type": "string"
+        },
+        "captured_at": {
+          "title": "Captured At",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "rights": {
+          "enum": [
+            "synthetic",
+            "public",
+            "licensed",
+            "unknown"
+          ],
+          "title": "Rights",
+          "type": "string"
+        },
+        "kind": {
+          "const": "fx",
+          "title": "Kind",
+          "type": "string"
+        },
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "base_per_unit": {
+          "gt": 0,
+          "title": "Base Per Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "sequence",
+        "effective_at",
+        "published_at",
+        "captured_at",
+        "source_id",
+        "rights",
+        "kind",
+        "currency",
+        "base_per_unit"
+      ],
+      "title": "FX",
+      "type": "object"
+    },
+    "Fill": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "effective_at": {
+          "title": "Effective At",
+          "type": "string"
+        },
+        "published_at": {
+          "title": "Published At",
+          "type": "string"
+        },
+        "captured_at": {
+          "title": "Captured At",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "rights": {
+          "enum": [
+            "synthetic",
+            "public",
+            "licensed",
+            "unknown"
+          ],
+          "title": "Rights",
+          "type": "string"
+        },
+        "kind": {
+          "const": "fill",
+          "title": "Kind",
+          "type": "string"
+        },
+        "instrument": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Instrument",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "string"
+        },
+        "price": {
+          "gt": 0,
+          "title": "Price",
+          "type": "string"
+        },
+        "fee": {
+          "default": "0",
+          "ge": 0,
+          "title": "Fee",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "sequence",
+        "effective_at",
+        "published_at",
+        "captured_at",
+        "source_id",
+        "rights",
+        "kind",
+        "instrument",
+        "quantity",
+        "price"
+      ],
+      "title": "Fill",
+      "type": "object"
+    },
+    "Instrument": {
+      "additionalProperties": false,
+      "properties": {
+        "instrument": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Instrument",
+          "type": "string"
+        },
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "quantity_step": {
+          "gt": 0,
+          "title": "Quantity Step",
+          "type": "string"
+        },
+        "price_tick": {
+          "gt": 0,
+          "title": "Price Tick",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instrument",
+        "currency",
+        "quantity_step",
+        "price_tick"
+      ],
+      "title": "Instrument",
+      "type": "object"
+    },
+    "Mark": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "effective_at": {
+          "title": "Effective At",
+          "type": "string"
+        },
+        "published_at": {
+          "title": "Published At",
+          "type": "string"
+        },
+        "captured_at": {
+          "title": "Captured At",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "rights": {
+          "enum": [
+            "synthetic",
+            "public",
+            "licensed",
+            "unknown"
+          ],
+          "title": "Rights",
+          "type": "string"
+        },
+        "kind": {
+          "const": "mark",
+          "title": "Kind",
+          "type": "string"
+        },
+        "instrument": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Instrument",
+          "type": "string"
+        },
+        "price": {
+          "gt": 0,
+          "title": "Price",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "sequence",
+        "effective_at",
+        "published_at",
+        "captured_at",
+        "source_id",
+        "rights",
+        "kind",
+        "instrument",
+        "price"
+      ],
+      "title": "Mark",
+      "type": "object"
+    },
+    "Split": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "sequence": {
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Sequence",
+          "type": "integer"
+        },
+        "effective_at": {
+          "title": "Effective At",
+          "type": "string"
+        },
+        "published_at": {
+          "title": "Published At",
+          "type": "string"
+        },
+        "captured_at": {
+          "title": "Captured At",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "rights": {
+          "enum": [
+            "synthetic",
+            "public",
+            "licensed",
+            "unknown"
+          ],
+          "title": "Rights",
+          "type": "string"
+        },
+        "kind": {
+          "const": "split",
+          "title": "Kind",
+          "type": "string"
+        },
+        "instrument": {
+          "maxLength": 120,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+          "title": "Instrument",
+          "type": "string"
+        },
+        "factor": {
+          "gt": 0,
+          "title": "Factor",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "sequence",
+        "effective_at",
+        "published_at",
+        "captured_at",
+        "source_id",
+        "rights",
+        "kind",
+        "instrument",
+        "factor"
+      ],
+      "title": "Split",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "research-ledger-request-v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "base_currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Base Currency",
+      "type": "string"
+    },
+    "as_of": {
+      "title": "As Of",
+      "type": "string"
+    },
+    "currency_scales": {
+      "maxProperties": 20,
+      "minProperties": 1,
+      "patternProperties": {
+        "^[A-Z]{3}$": {
+          "maximum": 8,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "title": "Currency Scales",
+      "type": "object"
+    },
+    "instruments": {
+      "items": {
+        "$ref": "#/$defs/Instrument"
+      },
+      "maxItems": 100,
+      "title": "Instruments",
+      "type": "array"
+    },
+    "events": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "cash": "#/$defs/Cash",
+            "dividend": "#/$defs/Dividend",
+            "fill": "#/$defs/Fill",
+            "fx": "#/$defs/FX",
+            "mark": "#/$defs/Mark",
+            "split": "#/$defs/Split"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Cash"
+          },
+          {
+            "$ref": "#/$defs/Fill"
+          },
+          {
+            "$ref": "#/$defs/Mark"
+          },
+          {
+            "$ref": "#/$defs/Split"
+          },
+          {
+            "$ref": "#/$defs/Dividend"
+          },
+          {
+            "$ref": "#/$defs/FX"
+          }
+        ]
+      },
+      "maxItems": 10000,
+      "minItems": 1,
+      "title": "Events",
+      "type": "array"
+    },
+    "allow_shorts": {
+      "default": false,
+      "title": "Allow Shorts",
+      "type": "boolean"
+    },
+    "allow_negative_cash": {
+      "default": false,
+      "title": "Allow Negative Cash",
+      "type": "boolean"
+    },
+    "max_mark_age_seconds": {
+      "default": 604800,
+      "maximum": 31536000,
+      "minimum": 1,
+      "title": "Max Mark Age Seconds",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "base_currency",
+    "as_of",
+    "currency_scales",
+    "instruments",
+    "events"
+  ],
+  "title": "LedgerRequest",
+  "type": "object"
+}
