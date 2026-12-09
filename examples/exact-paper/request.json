@@ -1,0 +1,105 @@
+{
+  "schema_version": "exact-paper-v1",
+  "as_of": "2026-01-01T00:00:03+00:00",
+  "starting_cash": "1000",
+  "currency": "USD",
+  "cash_places": 2,
+  "instrument": {
+    "instrument": "XYZ",
+    "currency": "USD",
+    "quantity_step": "1",
+    "price_tick": "0.01"
+  },
+  "inputs": [
+    {
+      "kind": "risk",
+      "event_id": "event-0",
+      "source_id": "source-risk",
+      "rights": "synthetic",
+      "effective_at": "2026-01-01T00:00:00+00:00",
+      "captured_at": "2026-01-01T00:00:00+00:00",
+      "published_at": "2026-01-01T00:00:00+00:00",
+      "ready": true,
+      "valid_until": "2026-01-01T00:00:04+00:00"
+    },
+    {
+      "kind": "order",
+      "event_id": "event-10",
+      "source_id": "source-order",
+      "rights": "synthetic",
+      "effective_at": "2026-01-01T00:00:00.010000+00:00",
+      "captured_at": "2026-01-01T00:00:00.010000+00:00",
+      "published_at": "2026-01-01T00:00:00.010000+00:00",
+      "side": "buy",
+      "quantity": "3",
+      "limit": "101"
+    },
+    {
+      "kind": "quote",
+      "event_id": "event-20",
+      "source_id": "source-quote",
+      "rights": "synthetic",
+      "effective_at": "2026-01-01T00:00:00.020000+00:00",
+      "captured_at": "2026-01-01T00:00:00.020000+00:00",
+      "published_at": "2026-01-01T00:00:00.020000+00:00",
+      "bid": "99",
+      "ask": "100",
+      "bid_size": "8",
+      "ask_size": "8",
+      "mark": "100"
+    },
+    {
+      "kind": "quote",
+      "event_id": "event-200",
+      "source_id": "source-quote",
+      "rights": "synthetic",
+      "effective_at": "2026-01-01T00:00:00.200000+00:00",
+      "captured_at": "2026-01-01T00:00:00.200000+00:00",
+      "published_at": "2026-01-01T00:00:00.200000+00:00",
+      "bid": "99",
+      "ask": "100",
+      "bid_size": "2",
+      "ask_size": "2",
+      "mark": "100"
+    },
+    {
+      "kind": "quote",
+      "event_id": "event-400",
+      "source_id": "source-quote",
+      "rights": "synthetic",
+      "effective_at": "2026-01-01T00:00:00.400000+00:00",
+      "captured_at": "2026-01-01T00:00:00.400000+00:00",
+      "published_at": "2026-01-01T00:00:00.400000+00:00",
+      "bid": "100",
+      "ask": "101",
+      "bid_size": "1",
+      "ask_size": "1",
+      "mark": "101"
+    },
+    {
+      "kind": "order",
+      "event_id": "event-600",
+      "source_id": "source-order",
+      "rights": "synthetic",
+      "effective_at": "2026-01-01T00:00:00.600000+00:00",
+      "captured_at": "2026-01-01T00:00:00.600000+00:00",
+      "published_at": "2026-01-01T00:00:00.600000+00:00",
+      "side": "sell",
+      "quantity": "1"
+    },
+    {
+      "kind": "quote",
+      "event_id": "event-800",
+      "source_id": "source-quote",
+      "rights": "synthetic",
+      "effective_at": "2026-01-01T00:00:00.800000+00:00",
+      "captured_at": "2026-01-01T00:00:00.800000+00:00",
+      "published_at": "2026-01-01T00:00:00.800000+00:00",
+      "bid": "110",
+      "ask": "111",
+      "bid_size": "1",
+      "ask_size": "1",
+      "mark": "111"
+    }
+  ]
+}
