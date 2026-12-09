@@ -30,4 +30,18 @@ There is no schema-v2 database migration: legacy model/paper state is preserved.
 
 ## Supported scope and remaining work
 
-This interface audits executions. It does not infer actual share trades from normalized strategy weights; assume neither that the old paper_orders table is a broker fill ledger nor that its scientific metrics are independent cash accounting. Next migrate a separately versioned paper mode to emit canonical fills/cash actions, reconcile every step against this audit, and test latency/partial-fill/financing/FX/corporate-action and restart behavior. Preserve old sessions and require explicit migration rather than rewriting their history. Options-specific exercise/assignment, tax and cash-in-lieu rules require separate contracts. Full provider/model/operating qualification remains open.
+This interface audits executions. It does not infer actual share trades from normalized strategy weights; assume neither that the old paper_orders table is a broker fill ledger nor that its scientific metrics are independent cash accounting. The separately versioned cash-only paper workflow below emits and reconciles canonical simulated fills. Broader financing, FX, corporate-action and persistent session behavior require separate qualification. Preserve old sessions and require explicit migration rather than rewriting their history. Options-specific exercise/assignment, tax and cash-in-lieu rules require separate contracts. Full provider/model/operating qualification remains open.
+
+## Exact cash-only paper execution
+
+```sh
+uv run --locked python -m self_improving_trading_agent.paper_ledger --file examples/exact-paper/request.json --policy examples/exact-paper/policy.json --principal researcher
+```
+
+The new `exact-paper-v1` CLI and SDK replay an immutable, single-instrument, same-currency quote tape. Supply a private operator policy with independent order, quote and risk sources. Reject unknown rights before domain decoding. Events are processed in nondecreasing order of the latest of effective, publication and actual capture timestamps. A late observation cannot produce an earlier fill. Equal events with the same ID are idempotent and conflicts fail.
+
+The policy sets starting cash, maximum position, maximum gross amount per fill, quote age, latency and fees. Pending market or limit orders receive partial fills from later eligible bid or ask liquidity in insertion order. Quotes have explicit marks and available sizes. The simulator never spends unavailable cash or borrows stock. An expired or stopped risk decision cancels pending orders when observed. A later approval does not resurrect them. Fees apply to the currency-rounded notional and each posting rounds half-even at the declared currency scale.
+
+The output labels every fill as simulated and includes the normalized ledger request, a restricted ledger policy and the independent FIFO audit result. Publication and capture on derived ledger entries refer to parent observations, rather than implying an executed trade at the venue. Reconcile the ledger again with the existing ledger CLI or SDK and compare its output hash. The synthetic example ends with USD 808.59 cash, two units, USD 0.41 in fees and USD 1030.59 NAV. Restart by rerunning the same immutable request and policy.
+
+The existing floating-point paper sessions keep their previous format. This separate mode does not import or rewrite their orders. Persistent live quote sessions, maker and queue models, FX, shorting, corporate actions, financing, and broader market qualification remain separate work. No gateway or order transmission is exposed.

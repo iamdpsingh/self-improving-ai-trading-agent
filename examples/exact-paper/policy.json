@@ -1,0 +1,20 @@
+{
+  "schema_version": "exact-paper-policy-v1",
+  "principal": "researcher",
+  "signal_sources": [
+    "source-order"
+  ],
+  "quote_sources": [
+    "source-quote"
+  ],
+  "risk_source": "source-risk",
+  "permitted_rights": [
+    "synthetic"
+  ],
+  "maximum_starting_cash": "1000",
+  "maximum_position": "4",
+  "maximum_fill_notional": "250",
+  "fee_bps": "10",
+  "latency_ms": 100,
+  "quote_age_seconds": 10
+}

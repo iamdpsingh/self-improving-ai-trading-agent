@@ -159,3 +159,7 @@ Create each backup in a new private directory. Reusing a destination or redirect
 The database and its original 32-byte key must stay together. If either is missing, stop the service and recover the original pair from trusted storage. Keep the key private (0600). Never substitute a newly generated key. An open session rejects key changes. Reopen and verify the audit chain after recovery. This check cannot authenticate a replacement database and key supplied together by a compromised host.
 
 Run `uv run --locked pytest tests/test_key_integrity.py tests/test_restore_regressions.py` for key-loss, permissions, overwrite and recovery checks.
+
+## Exact paper execution
+
+[Replay a quote tape and audit simulated fills](docs/EXACT_LEDGER.md#exact-cash-only-paper-execution) with the independent cash and FIFO ledger.
