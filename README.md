@@ -151,3 +151,11 @@ The [2026-12-05 retraining bundle](examples/retrained-reference-2026-12-05/READM
 ## Exact financial execution audit (v0.4)
 
 [Execution-ledger workflow](docs/EXACT_LEDGER.md) adds an independent decimal/rational FIFO audit through SDK, CLI and a host-policy-controlled API. It supports cash, signed fills/fees, record-time dividend entitlements, splits and explicit market/FX valuation. Missing/stale evidence stays unavailable. Existing scientific paper sessions remain preserved pending an explicit canonical-fill migration.
+
+## Audit key recovery
+
+Create each backup in a new private directory. Reusing a destination or redirecting it through a symlink fails. Store backups securely because they include the audit key. A partial backup directory after an interruption should be set aside and a fresh destination used.
+
+The database and its original 32-byte key must stay together. If either is missing, stop the service and recover the original pair from trusted storage. Keep the key private (0600). Never substitute a newly generated key. An open session rejects key changes. Reopen and verify the audit chain after recovery. This check cannot authenticate a replacement database and key supplied together by a compromised host.
+
+Run `uv run --locked pytest tests/test_key_integrity.py tests/test_restore_regressions.py` for key-loss, permissions, overwrite and recovery checks.

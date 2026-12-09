@@ -785,6 +785,8 @@ def test_security_v1_to_v2_migration_sanitization_and_telemetry(tmp_path):
     # Construct a genuine v1 SQLite DB (5 tables + user_version=1)
     v1_root = tmp_path / "v1_mig"
     v1_root.mkdir(mode=0o700)
+    (v1_root / "audit.key").write_bytes(bytes(range(32)))
+    (v1_root / "audit.key").chmod(0o600)
     db_file = v1_root / "agent.db"
     with closing(sqlite3.connect(db_file)) as conn, conn:
         conn.executescript(V1_SCHEMA)
@@ -818,6 +820,8 @@ def test_security_v1_to_v2_migration_sanitization_and_telemetry(tmp_path):
     # Corrupt v1 migration & incompatible schema version
     bad_v1 = tmp_path / "bad_v1"
     bad_v1.mkdir(mode=0o700)
+    (bad_v1 / "audit.key").write_bytes(bytes(range(32)))
+    (bad_v1 / "audit.key").chmod(0o600)
     with closing(sqlite3.connect(bad_v1 / "agent.db")) as conn, conn:
         conn.execute("CREATE TABLE only_one(x INT)")
         conn.execute("PRAGMA user_version=1")
@@ -827,6 +831,8 @@ def test_security_v1_to_v2_migration_sanitization_and_telemetry(tmp_path):
 
     bad_ver = tmp_path / "bad_ver"
     bad_ver.mkdir(mode=0o700)
+    (bad_ver / "audit.key").write_bytes(bytes(range(32)))
+    (bad_ver / "audit.key").chmod(0o600)
     with closing(sqlite3.connect(bad_ver / "agent.db")) as conn, conn:
         conn.execute("PRAGMA user_version=99")
     (bad_ver / "agent.db").chmod(0o600)

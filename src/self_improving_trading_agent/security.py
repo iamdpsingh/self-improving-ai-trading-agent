@@ -286,6 +286,10 @@ class AgentDatabase:
         if self.db_path.is_symlink():
             raise AgentError("Symlink database rejected")
         fresh = not self.db_path.exists()
+        if self.root.is_symlink() or self.hmac_key_path.is_symlink() or self.db_path.is_symlink():
+            raise AgentError("Workspace symlink rejected")
+        if fresh == self.hmac_key_path.exists():
+            raise AgentError("Incomplete database/key pair. Recover the original workspace.")
         if fresh:
             fd = os.open(self.db_path, os.O_CREAT | os.O_EXCL | os.O_RDWR | os.O_NOFOLLOW, 0o600)
             os.close(fd)
@@ -297,7 +301,7 @@ class AgentDatabase:
             )
             with os.fdopen(fd, "wb") as f:
                 f.write(secrets.token_bytes(32))
-        self._hmac_key = self.hmac_key_path.read_bytes()
+        self._hmac_key = self._read_key()
         with closing(sqlite3.connect(self.db_path)) as db:
             if fresh:
                 db.executescript(SCHEMA)
@@ -339,10 +343,32 @@ class AgentDatabase:
             db.execute("PRAGMA busy_timeout=5000")
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
+    def _read_key(self):
+        path = self.hmac_key_path
+        if self.root.is_symlink() or path.is_symlink() or not path.is_file():
+            raise AgentError("Private audit key required")
+        info = path.stat()
+        if info.st_mode & 0o077 or info.st_size != 32:
+            raise AgentError("Invalid audit key mode or size")
+        with path.open("rb") as stream:
+            key = stream.read(33)
+        if len(key) != 32:
+            raise AgentError("Invalid audit key")
+        return key
+
+    def _check_storage(self):
+        if (
+            self.db_path.is_symlink()
+            or not self.db_path.is_file()
+            or self.db_path.stat().st_mode & 0o077
+        ):
+            raise AgentError("Database security invariant violated")
+        if not hmac.compare_digest(self._read_key(), self._hmac_key):
+            raise AgentError("Audit key changed while workspace was open")
+
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
-        if self.db_path.is_symlink() or self.db_path.stat().st_mode & 0o077:
-            raise AgentError("Database security invariant violated")
+        self._check_storage()
         with closing(sqlite3.connect(self.db_path, timeout=10)) as db:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA journal_mode=WAL")
@@ -438,8 +464,11 @@ class AgentDatabase:
         }
 
     def backup(self, dest_dir: str | Path) -> dict:
+        self._check_storage()
         dest = Path(dest_dir)
-        dest.mkdir(parents=True, mode=0o700, exist_ok=True)
+        if dest.is_symlink() or dest.exists():
+            raise AgentError("Backup requires a new directory")
+        dest.mkdir(parents=True, mode=0o700)
         bak_db = dest / "agent.db.bak"
         bak_key = dest / "audit.key.bak"
         with (
@@ -462,11 +491,16 @@ class AgentDatabase:
         The existing audit key stays in place. Cross-workspace/key rotation restores
         are rejected rather than attempting a non-atomic two-file replacement.
         """
+        self._check_storage()
         src_dir = Path(backup_dir)
+        if src_dir.is_symlink():
+            raise AgentError("Backup directory symlink rejected")
         bak_db = src_dir / "agent.db.bak"
         bak_key = src_dir / "audit.key.bak"
         if any(p.is_symlink() or not p.is_file() for p in (bak_db, bak_key)):
             raise AgentError("Missing backup files")
+        if bak_key.stat().st_size != 32 or bak_key.stat().st_mode & 0o077:
+            raise AgentError("Invalid backup key")
         backup_key = bak_key.read_bytes()
         if not hmac.compare_digest(backup_key, self._hmac_key):
             raise AgentError("Backup audit key does not match this workspace")
@@ -497,6 +531,7 @@ class AgentDatabase:
                             != expected.execute(schema_query).fetchall()
                         ):
                             raise AgentError("Incompatible backup schema")
+                stage.hmac_key_path.write_bytes(backup_key)
                 stage._hmac_key = backup_key
                 if not verify_audit_chain(stage)["valid"]:
                     raise AgentError("Backup audit chain integrity failure")
