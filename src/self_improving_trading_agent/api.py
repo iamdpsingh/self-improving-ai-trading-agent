@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import secrets
 import sqlite3
 import time
@@ -19,6 +20,7 @@ from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 from .adapters import CSVBarAdapter, JSONBarAdapter, SQLiteBarAdapter
 from .cv import combinatorial_purged_cv
 from .data import CausalMarketDataset
+from .ledger import load_ledger_json, reconcile_ledger
 from .loop import TradingAgentEngine
 from .paper import PaperTradingManager
 from .portfolio import evaluate_portfolio
@@ -230,7 +232,7 @@ def create_app(
     if not data_root.is_symlink():
         data_root.mkdir(parents=True, mode=0o700, exist_ok=True)
     paper = PaperTradingManager(db, engine)
-    app = FastAPI(title="Self-Improving AI Trading Agent", version="0.3.0")
+    app = FastAPI(title="Self-Improving AI Trading Agent", version="0.4.0")
     app.add_middleware(RequestBodyLimitMiddleware, max_body_size=2_000_000)
 
     def require(request: Request, perm: str) -> str:
@@ -295,7 +297,7 @@ def create_app(
     def health():
         with db.transaction() as conn:
             conn.execute("SELECT 1")
-        return {"status": "ok", "component_id": 81, "version": "0.3.0"}
+        return {"status": "ok", "component_id": 81, "version": "0.4.0"}
 
     @app.get("/v1/models")
     def list_models(request: Request):
@@ -427,6 +429,40 @@ def create_app(
         model_id = sanitize_identifier(body.model_id, field="model_id")
         signals = engine.predict(model_id, body.version, body.rows)
         return {"model_id": model_id, "version": body.version, "signals": signals}
+
+    @app.post("/v1/ledger/reconcile")
+    def reconcile_execution_ledger(body: dict, request: Request):
+        actor = require(request, "run_loop")
+        # Authenticated role selects host-controlled policy, never a policy in the body.
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", actor):
+            raise HTTPException(403, "Ledger role not configured")
+        policy_root = db.root / "ledger-policies"
+        policy_file = policy_root / (actor + ".json")
+        if policy_root.is_symlink() or policy_file.is_symlink() or not policy_file.is_file():
+            raise HTTPException(503, "Ledger source policy not configured")
+        try:
+            if policy_file.stat().st_mode & 0o022:
+                raise ValueError("Insecure ledger policy")
+            result = reconcile_ledger(body, load_ledger_json(policy_file), actor)
+        except (ValueError, OSError, ArithmeticError, RecursionError) as exc:
+            raise AgentError("Invalid, unauthorized, stale or unreconcilable ledger input") from exc
+        with db.transaction() as connection:
+            db.append_audit(
+                connection,
+                actor=actor,
+                action="ledger_reconcile",
+                detail={
+                    key: result[key]
+                    for key in [
+                        "schema_version",
+                        "input_sha256",
+                        "policy_sha256",
+                        "output_sha256",
+                        "as_of",
+                    ]
+                },
+            )
+        return result
 
     @app.post("/v1/paper/sessions")
     def create_paper_session(body: PaperSessionCreateRequest, request: Request):
@@ -612,7 +648,7 @@ def create_app(
         return {
             "status": "ok",
             "component_id": 81,
-            "version": "0.3.0",
+            "version": "0.4.0",
             "schema_version": 2,
             **summary,
             "audit": audit,

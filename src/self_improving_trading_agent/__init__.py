@@ -3,6 +3,7 @@
 from .cv import bootstrap_sharpe_ci, evaluate_purged_cv, purged_kfold_splits
 from .dashboard import get_dashboard_html
 from .data import CausalMarketDataset, align_pit_series, generate_regime_bars
+from .ledger import LedgerPolicy, LedgerRequest, reconcile_ledger
 from .loop import LoopConfig, TradingAgentEngine
 from .paper import PaperTradingManager
 from .security import (
@@ -51,7 +52,7 @@ except ImportError:  # pragma: no cover - optional before module merge
     JSONBarAdapter = None  # type: ignore[assignment,misc]
     SQLiteBarAdapter = None  # type: ignore[assignment,misc]
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "AgentDatabase",
@@ -62,6 +63,9 @@ __all__ = [
     "HistoricalDataAdapter",
     "JSONBarAdapter",
     "LoopConfig",
+    "LedgerPolicy",
+    "LedgerRequest",
+    "reconcile_ledger",
     "PaperTradingManager",
     "RiskLimits",
     "SQLiteBarAdapter",

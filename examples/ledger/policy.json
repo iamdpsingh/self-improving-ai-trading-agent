@@ -1,0 +1,10 @@
+{
+  "schema_version": "research-ledger-policy-v1",
+  "principal": "researcher",
+  "permitted_sources": [
+    "fixture"
+  ],
+  "permitted_rights": [
+    "synthetic"
+  ]
+}

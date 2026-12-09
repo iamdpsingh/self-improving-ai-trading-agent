@@ -1,0 +1,9 @@
+{
+  "kind": "ORIGINAL_SYNTHETIC_ACCOUNTING_REFERENCE",
+  "rights": "MIT project-authored fixture; no real trades or market-model skill claim",
+  "files": {
+    "request.json": "ddaa5dc0d3cd14a8d672b0e3273bbd2ee654cf3427866bc8c916df07bbfd6d6f",
+    "policy.json": "0395a5297b7fee285865786fb7ae8af004be72a9cc03ac99fc35a2d7b09fe0a3",
+    "expected.json": "0a1fd4001a4e68157d7f1fb6af79ddf1621ce47f171f4bfb9df4e3148a4aad6d"
+  }
+}

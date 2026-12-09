@@ -56,3 +56,7 @@ Ensemble CV/CPCV refits each constituent (including nested ensembles and its pre
 ## Fintech API input and privacy limits
 
 As of 2026-12-06, numeric bar/prediction/risk/configuration inputs must be finite. Requests above 2,000,000 bytes reject with 413, including chunked/streamed bodies. Split large research datasets into supported smaller requests or use the documented local file workflow; do not bypass the API budget. Invalid bodies produce controlled redacted 422 responses. Financial /v1/ responses are private/no-store, including authorization denials; exported files and browser storage still require their own privacy controls. See [current evidence and remaining full-project gates](verification/2026-12-06-fintech-boundaries/REPORT.md).
+
+## Standalone-first verification and free operating scope
+
+Follow [current source/evidence](verification/2026-12-09-standalone/REPORT.md). Keep the local deterministic path usable without paid models, data subscriptions or hosted services. Configure only explicitly entitled free source adapters, retain raw capture/coverage/rights evidence and block unknown source permissions. Full standalone acceptance remains open; complete all 15 projects 81–95 before ArthaVenture.

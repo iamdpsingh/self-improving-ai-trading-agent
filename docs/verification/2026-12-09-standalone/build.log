@@ -1,0 +1,5 @@
+[wheel]
+dist/self_improving_ai_trading_agent-0.4.0-py3-none-any.whl
+
+[sdist]
+dist/self_improving_ai_trading_agent-0.4.0.tar.gz

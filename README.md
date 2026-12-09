@@ -147,3 +147,7 @@ Owned and maintained by **Dhruv Pratap Singh**. [GitHub](https://github.com/iamd
 ## Complete reference predictors
 
 The [2026-12-05 retraining bundle](examples/retrained-reference-2026-12-05/README.md) contains fresh, complete Ridge, GBM and MLP reference artifacts (`trading-agent-predictor-v1`) with fresh-process reload checks and explicit synthetic-data provenance. Ridge passed the unchanged acceptance gates; no model was activated. Reproduce with `scripts/retrain_reference.py` using fresh output/state paths. This is not migration of a private legacy dataset; none was found in the workspace.
+
+## Exact financial execution audit (v0.4)
+
+[Execution-ledger workflow](docs/EXACT_LEDGER.md) adds an independent decimal/rational FIFO audit through SDK, CLI and a host-policy-controlled API. It supports cash, signed fills/fees, record-time dividend entitlements, splits and explicit market/FX valuation. Missing/stale evidence stays unavailable. Existing scientific paper sessions remain preserved pending an explicit canonical-fill migration.
